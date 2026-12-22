@@ -508,3 +508,697 @@ body, html {
   .right-panel { width: 180px; padding: 8px; }
   .unit-header h2 { font-size: 12px; }
 }
+let scene, camera, renderer, dirLight, muzzleLight;
+let showcaseMesh = null;
+let playerEntity = null;
+let enemyMeshes = [];
+let projectileMeshes = [];
+let particleMeshes = [];
+let terrainGroup = null;
+
+function createProceduralTexture(baseColor, accentColor, isGold = false) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseColor;
+  ctx.fillRect(0, 0, 128, 128);
+
+  for (let i = 0; i < 45; i++) {
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(Math.random() * 110, Math.random() * 110, 18 + Math.random() * 24, 10 + Math.random() * 16);
+  }
+  if (isGold) {
+    const grad = ctx.createLinearGradient(0, 0, 128, 128);
+    grad.addColorStop(0, 'rgba(255,245,180,0.45)');
+    grad.addColorStop(1, 'rgba(180,120,0,0.25)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+const MATS = {
+  camo: new THREE.MeshStandardMaterial({ map: createProceduralTexture('#4b5338', '#2d3321'), roughness: 0.5, metalness: 0.3 }),
+  gold: new THREE.MeshStandardMaterial({ map: createProceduralTexture('#f5b800', '#ffd966', true), roughness: 0.2, metalness: 0.9 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x333c48, roughness: 0.32, metalness: 0.82 }),
+  naval: new THREE.MeshStandardMaterial({ map: createProceduralTexture('#6c7a89', '#4a5568'), roughness: 0.38, metalness: 0.68 }),
+  enemy: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4, metalness: 0.55 })
+};
+
+function init3DEngine() {
+  const canvas = document.getElementById('gameCanvas');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.18;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x161d26);
+  scene.fog = new THREE.FogExp2(0x161d26, 0.013);
+
+  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera.position.set(0, 4.5, 9.5);
+
+  scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f3f46, 0.9));
+
+  dirLight = new THREE.DirectionalLight(0xfff3d6, 1.4);
+  dirLight.position.set(18, 32, 16);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  scene.add(dirLight);
+
+  muzzleLight = new THREE.PointLight(0xffaa00, 0, 14);
+  scene.add(muzzleLight);
+
+  buildEnvironment(1);
+  setShowcaseUnit('rifle');
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function setGraphicsQuality(level) {
+  if (!renderer) return;
+  if (level === 'ultra') {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+  } else if (level === 'medium') {
+    renderer.setPixelRatio(1.25);
+    renderer.shadowMap.enabled = true;
+  } else {
+    renderer.setPixelRatio(0.85);
+    renderer.shadowMap.enabled = false;
+  }
+}
+
+function buildEnvironment(zoneNum) {
+  if (terrainGroup) scene.remove(terrainGroup);
+  terrainGroup = new THREE.Group();
+
+  const isNaval = zoneNum % 4 === 0;
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: isNaval ? 0x0f4c81 : (zoneNum % 2 === 0 ? 0x5c4d3c : 0x374136),
+    roughness: isNaval ? 0.15 : 0.85,
+    metalness: isNaval ? 0.6 : 0.1
+  });
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  terrainGroup.add(ground);
+
+  const grid = new THREE.GridHelper(180, 45, 0xf5b800, 0x26303d);
+  grid.position.y = 0.02;
+  grid.material.opacity = 0.22;
+  grid.material.transparent = true;
+  terrainGroup.add(grid);
+
+  for (let i = 0; i < 18; i++) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(2.2 + Math.random() * 2, 1.5 + Math.random() * 2, 2.2), MATS.steel);
+    box.position.set((Math.random() - 0.5) * 90, 0.9, (Math.random() - 0.5) * 90);
+    if (box.position.length() > 10) {
+      box.castShadow = true;
+      box.receiveShadow = true;
+      terrainGroup.add(box);
+    }
+  }
+  scene.add(terrainGroup);
+}
+
+function buildUnitMesh(type) {
+  const g = new THREE.Group();
+
+  if (type === 'rifle') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.55), MATS.camo);
+    body.position.y = 1.1;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), MATS.steel);
+    head.position.y = 2.05;
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 1.8), MATS.gold);
+    gun.position.set(0.35, 1.35, 0.65);
+    g.add(body, head, gun);
+  } else if (type === 'jeep') {
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 3.8), MATS.camo);
+    chassis.position.y = 0.85;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.75, 2.0), MATS.steel);
+    cabin.position.set(0, 1.6, -0.2);
+    const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.5), MATS.gold);
+    turret.rotation.x = Math.PI / 2;
+    turret.position.set(0, 2.1, 0.6);
+    g.add(chassis, cabin, turret);
+  } else if (type === 'tank') {
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 4.4), MATS.camo);
+    hull.position.y = 0.75;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 2.1), MATS.steel);
+    head.position.set(0, 1.55, -0.2);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.2), MATS.gold);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.set(0, 1.6, 1.9);
+    g.add(hull, head, barrel);
+  } else if (type === 'chopper') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.2, 4.2), MATS.camo);
+    body.position.y = 2.6;
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 2.8), MATS.steel);
+    tail.position.set(0, 2.8, -3.0);
+    const rotor = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.08, 0.35), MATS.gold);
+    rotor.position.set(0, 3.35, 0.2);
+    rotor.name = 'rotor';
+    g.add(body, tail, rotor);
+  } else if (type === 'drone') {
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3.4, 3), MATS.steel);
+    wing.rotation.x = Math.PI / 2;
+    wing.scale.set(1.4, 1, 0.22);
+    wing.position.y = 2.8;
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 1.8), MATS.gold);
+    core.position.y = 2.9;
+    g.add(wing, core);
+  } else if (type === 'ship') {
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 6.2), MATS.naval);
+    hull.position.y = 0.65;
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 1.8), MATS.steel);
+    bridge.position.set(0, 1.6, -0.8);
+    const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.2), MATS.gold);
+    cannon.rotation.x = Math.PI / 2;
+    cannon.position.set(0, 1.4, 2.1);
+    g.add(hull, bridge, cannon);
+  }
+
+  g.traverse(obj => {
+    if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+  });
+  return g;
+}
+
+function setShowcaseUnit(type) {
+  if (showcaseMesh) scene.remove(showcaseMesh);
+  showcaseMesh = buildUnitMesh(type);
+  scene.add(showcaseMesh);
+}
+
+function spawnExplosion3D(pos, colorHex = 0xff7b00) {
+  for (let i = 0; i < 12; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), new THREE.MeshBasicMaterial({ color: colorHex }));
+    p.position.copy(pos);
+    p.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 0.45, 0.15 + Math.random() * 0.35, (Math.random() - 0.5) * 0.45);
+    p.userData.life = 28;
+    scene.add(p);
+    particleMeshes.push(p);
+  }
+}
+let peer = null;
+let dataConn = null;
+let localStream = null;
+let isMicEnabled = false;
+
+function initSquadComms() {
+  const randomCode = "SQ-" + Math.floor(1000 + Math.random() * 9000);
+  peer = new Peer(randomCode);
+
+  peer.on("open", id => {
+    document.getElementById("myPeerId").textContent = id;
+  });
+
+  peer.on("connection", conn => {
+    setupDataConnection(conn);
+    updateCommsStatus("Teammate Connected!", "#4ade80");
+  });
+
+  peer.on("call", async call => {
+    try {
+      if (!localStream) await enableLowDataMic();
+      call.answer(localStream);
+      handleVoiceStream(call);
+    } catch (err) {
+      appendChatMessage("System", "Allow mic access to answer voice calls.", "sys-msg");
+    }
+  });
+}
+
+function toggleCommsDrawer() {
+  document.getElementById("commsDrawer").classList.toggle("hidden");
+}
+
+function copySquadId() {
+  const idText = document.getElementById("myPeerId").textContent;
+  navigator.clipboard.writeText(idText);
+  updateCommsStatus("ID Copied! Share with teammate.", "#f5b800");
+}
+
+function connectToTeammate() {
+  const targetId = document.getElementById("targetPeerInput").value.trim();
+  if (!targetId || !peer) return;
+  updateCommsStatus("Linking to " + targetId + "...", "#f5b800");
+  const conn = peer.connect(targetId);
+  setupDataConnection(conn);
+}
+
+function setupDataConnection(conn) {
+  dataConn = conn;
+  dataConn.on("open", () => {
+    updateCommsStatus("Squad Linked: " + conn.peer, "#4ade80");
+    appendChatMessage("System", "Connected with " + conn.peer, "sys-msg");
+  });
+  dataConn.on("data", payload => {
+    if (payload.type === "chat") appendChatMessage(payload.sender, payload.text, "chat-peer");
+  });
+}
+
+async function enableLowDataMic() {
+  localStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1, sampleRate: 16000 },
+    video: false
+  });
+  isMicEnabled = true;
+  updateMicButton();
+}
+
+async function toggleMicrophone() {
+  try {
+    if (!localStream) {
+      await enableLowDataMic();
+      if (dataConn && dataConn.open) {
+        const call = peer.call(dataConn.peer, localStream);
+        handleVoiceStream(call);
+      }
+      return;
+    }
+    isMicEnabled = !isMicEnabled;
+    localStream.getAudioTracks().forEach(t => (t.enabled = isMicEnabled));
+    updateMicButton();
+  } catch (e) {
+    appendChatMessage("System", "Enable microphone permission in browser settings.", "sys-msg");
+  }
+}
+
+function handleVoiceStream(call) {
+  call.on("stream", remoteStream => {
+    document.getElementById("remoteAudio").srcObject = remoteStream;
+    updateCommsStatus("🎙️ Live Voice Active", "#4ade80");
+  });
+}
+
+function updateMicButton() {
+  const btn = document.getElementById("micToggleBtn");
+  btn.textContent = isMicEnabled ? "🎙️ MIC: LIVE (ON)" : "🎤 MIC: MUTED";
+  btn.classList.toggle("mic-live", isMicEnabled);
+}
+
+function sendChatMessage() {
+  const input = document.getElementById("chatTextInput");
+  const text = input.value.trim();
+  if (!text) return;
+  appendChatMessage("You", text, "chat-me");
+  if (dataConn && dataConn.open) dataConn.send({ type: "chat", sender: "Teammate", text });
+  input.value = "";
+}
+
+function sendQuickCallout(phrase) {
+  appendChatMessage("You [Radio]", phrase, "chat-me");
+  if (dataConn && dataConn.open) dataConn.send({ type: "chat", sender: "Teammate [Radio]", text: phrase });
+}
+
+function appendChatMessage(sender, text, cssClass) {
+  const box = document.getElementById("chatMessages");
+  const line = document.createElement("div");
+  line.className = cssClass;
+  line.textContent = `${sender}: ${text}`;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateCommsStatus(msg, color) {
+  const el = document.getElementById("commsStatus");
+  el.textContent = "Status: " + msg;
+  el.style.color = color;
+}
+
+window.addEventListener("DOMContentLoaded", initSquadComms);
+    // PASTE YOUR REAL MONETAG SMARTLINK URL BELOW
+const MONETAG_SMARTLINK = "YOUR_MONETAG_SMARTLINK_URL";
+
+const UNIT_CATALOG = {
+  rifle:   { name: "Midas SMR Rifle",   cat: "TACTICAL INFANTRY", tier: "Z1", dmg: 35,  hp: 120, rate: 14, speed: 0.22 },
+  jeep:    { name: "Hyena ATV-13",      cat: "ARMORED JEEP",      tier: "Z2", dmg: 55,  hp: 260, rate: 10, speed: 0.34 },
+  tank:    { name: "Leopard MAD-Sys",   cat: "HEAVY BATTLE TANK", tier: "Z3", dmg: 140, hp: 520, rate: 28, speed: 0.18 },
+  chopper: { name: "Guardian Gunship",  cat: "ATTACK CHOPPER",    tier: "Z4", dmg: 75,  hp: 320, rate: 8,  speed: 0.36 },
+  drone:   { name: "Stealth AM-35",     cat: "COMBAT DRONE",      tier: "Z5", dmg: 90,  hp: 240, rate: 7,  speed: 0.42 },
+  ship:    { name: "Marlin Warship",    cat: "NAVAL DESTROYER",   tier: "Z6", dmg: 165, hp: 650, rate: 24, speed: 0.24 }
+};
+
+// 100% AD-POWERED COIN PACKS — MORE COINS = MORE ADS REQUIRED
+const AD_COIN_PACKS = [
+  { id: "pack_1", badge: "STARTER",    type: "gold", amount: 50,   adsRequired: 1  },
+  { id: "pack_2", badge: "SOLDIER",    type: "gold", amount: 150,  adsRequired: 2  },
+  { id: "pack_3", badge: "COMMANDER",  type: "gold", amount: 400,  adsRequired: 4  },
+  { id: "pack_4", badge: "POPULAR",    type: "gold", amount: 1000, adsRequired: 8  },
+  { id: "pack_5", badge: "BEST VALUE", type: "gold", amount: 2500, adsRequired: 15 },
+  { id: "pack_6", badge: "CASH CRATE", type: "cash", amount: 5000, adsRequired: 3  }
+];
+
+let saveData = JSON.parse(localStorage.getItem("ironZoneSave_v1")) || {
+  cash: 1750,
+  gold: 75,
+  zone: 1,
+  selectedUnit: "rifle",
+  unitLevels: { rifle: 1, jeep: 1, tank: 1, chopper: 1, drone: 1, ship: 1 },
+  adProgress: { pack_1: 0, pack_2: 0, pack_3: 0, pack_4: 0, pack_5: 0, pack_6: 0 },
+  challengeKills: 0,
+  challengeTarget: 10
+};
+
+let gameState = "lobby";
+let currentHp = 100;
+let maxHp = 100;
+let wave = 1;
+let fireCooldown = 0;
+let isFiring = false;
+let isSprinting = false;
+let moveVec = { x: 0, z: 0 };
+let keys = {};
+let lastEarnedCash = 0;
+let lastEarnedGold = 0;
+let adCooldownPackId = null;
+let deferredInstallPrompt = null;
+
+function saveGame() {
+  localStorage.setItem("ironZoneSave_v1", JSON.stringify(saveData));
+  updateLobbyUI();
+}
+
+function getScaledStats(unitKey) {
+  const base = UNIT_CATALOG[unitKey];
+  const lvl = saveData.unitLevels[unitKey] || 1;
+  return {
+    dmg: Math.round(base.dmg * (1 + (lvl - 1) * 0.25)),
+    hp: Math.round(base.hp * (1 + (lvl - 1) * 0.25)),
+    rate: Math.max(4, Math.round(base.rate * Math.pow(0.95, lvl - 1))),
+    speed: base.speed + (lvl - 1) * 0.01,
+    upgradeCost: lvl * 500
+  };
+}
+
+function updateLobbyUI() {
+  document.getElementById("cashDisplay").textContent = saveData.cash.toLocaleString();
+  document.getElementById("goldDisplay").textContent = saveData.gold.toLocaleString();
+  document.getElementById("playerRank").textContent = "Z" + saveData.zone;
+  document.getElementById("zoneBtnNum").textContent = saveData.zone;
+
+  const uKey = saveData.selectedUnit;
+  const meta = UNIT_CATALOG[uKey];
+  const stats = getScaledStats(uKey);
+
+  document.getElementById("unitTierBadge").textContent = meta.tier;
+  document.getElementById("unitTitle").textContent = `${meta.name} (Lv.${saveData.unitLevels[uKey]})`;
+  document.getElementById("unitCategoryLabel").textContent = meta.cat;
+  document.getElementById("powerStat").textContent = stats.dmg * 4 + stats.hp;
+
+  document.getElementById("statDmg").style.width = Math.min(100, stats.dmg / 3) + "%";
+  document.getElementById("statHp").style.width = Math.min(100, stats.hp / 10) + "%";
+  document.getElementById("statRate").style.width = Math.min(100, (35 - stats.rate) * 3) + "%";
+  document.getElementById("statSpeed").style.width = Math.min(100, stats.speed * 200) + "%";
+  document.getElementById("upgradeCost").textContent = stats.upgradeCost.toLocaleString();
+
+  const pct = Math.min(100, Math.round((saveData.challengeKills / saveData.challengeTarget) * 100));
+  document.getElementById("challengeDesc").textContent = `Eliminate ${saveData.challengeTarget} enemies (${saveData.challengeKills}/${saveData.challengeTarget})`;
+  document.getElementById("challengeFill").style.width = pct + "%";
+}
+
+function selectUnit(unitKey) {
+  saveData.selectedUnit = unitKey;
+  document.querySelectorAll(".tab").forEach(btn => btn.classList.toggle("active", btn.dataset.unit === unitKey));
+  setShowcaseUnit(unitKey);
+  saveGame();
+}
+
+function upgradeCurrentUnit() {
+  const uKey = saveData.selectedUnit;
+  const cost = getScaledStats(uKey).upgradeCost;
+  if (saveData.cash >= cost) {
+    saveData.cash -= cost;
+    saveData.unitLevels[uKey]++;
+    saveGame();
+  } else {
+    openShop();
+  }
+}
+
+/* ================= 100% AD-POWERED COIN SHOP ================= */
+function openShop() {
+  renderShopCards();
+  document.getElementById("shopModal").classList.remove("hidden");
+}
+
+function closeShop() {
+  document.getElementById("shopModal").classList.add("hidden");
+}
+
+function renderShopCards() {
+  const grid = document.getElementById("shopGrid");
+  grid.innerHTML = "";
+
+  AD_COIN_PACKS.forEach(pack => {
+    const watched = saveData.adProgress[pack.id] || 0;
+    const isComplete = watched >= pack.adsRequired;
+    const pct = Math.min(100, Math.round((watched / pack.adsRequired) * 100));
+    const icon = pack.type === "gold" ? "🪙 GOLD" : "💵 CASH";
+
+    const card = document.createElement("div");
+    card.className = "ad-pack-card";
+    card.innerHTML = `
+      <span class="pack-badge">${pack.badge}</span>
+      <div class="pack-amount">+${pack.amount.toLocaleString()} ${icon}</div>
+      <div class="pack-ads-req">Ads Watched: ${watched} / ${pack.adsRequired}</div>
+      <div class="ad-progress-bar"><div class="ad-progress-fill" style="width:${pct}%"></div></div>
+      <button class="btn-watch-ad ${isComplete ? 'ready-claim' : ''}" id="btn_${pack.id}" onclick="handleAdPackClick('${pack.id}')">
+        ${isComplete ? `✅ CLAIM \${pack.amount}` : `🎬 WATCH AD (watched/{pack.adsRequired})`}
+      </button>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function handleAdPackClick(packId) {
+  const pack = AD_COIN_PACKS.find(p => p.id === packId);
+  if (!pack) return;
+  const watched = saveData.adProgress[pack.id] || 0;
+
+  if (watched >= pack.adsRequired) {
+    if (pack.type === "gold") saveData.gold += pack.amount;
+    else saveData.cash += pack.amount;
+    saveData.adProgress[pack.id] = 0;
+    saveGame();
+    renderShopCards();
+    return;
+  }
+
+  if (adCooldownPackId) return;
+  adCooldownPackId = packId;
+  window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
+
+  const btn = document.getElementById(`btn_${packId}`);
+  let secondsLeft = 8;
+  btn.disabled = true;
+  btn.textContent = `⏳ VERIFYING AD (${secondsLeft}s)...`;
+
+  const timer = setInterval(() => {
+    secondsLeft--;
+    if (secondsLeft > 0) {
+      btn.textContent = `⏳ VERIFYING AD (${secondsLeft}s)...`;
+    } else {
+      clearInterval(timer);
+      adCooldownPackId = null;
+      saveData.adProgress[packId] = (saveData.adProgress[packId] || 0) + 1;
+      saveGame();
+      renderShopCards();
+    }
+  }, 1000);
+}
+
+/* ================= COMBAT & ZONE PROGRESSION ================= */
+function startMission() {
+  gameState = "combat";
+  document.getElementById("lobbyScreen").classList.add("hidden");
+  document.getElementById("combatHud").classList.remove("hidden");
+
+  if (showcaseMesh) scene.remove(showcaseMesh);
+  buildEnvironment(saveData.zone);
+
+  const stats = getScaledStats(saveData.selectedUnit);
+  maxHp = stats.hp;
+  currentHp = maxHp;
+  wave = 1;
+
+  if (playerEntity) scene.remove(playerEntity);
+  playerEntity = buildUnitMesh(saveData.selectedUnit);
+  scene.add(playerEntity);
+
+  clearCombatEntities();
+  spawnWaveEnemies();
+  updateCombatHud();
+}
+
+function cycleActiveVehicle() {
+  const order = ["rifle", "jeep", "tank", "chopper", "drone", "ship"];
+  const nextIdx = (order.indexOf(saveData.selectedUnit) + 1) % order.length;
+  saveData.selectedUnit = order[nextIdx];
+
+  const pos = playerEntity.position.clone();
+  const rot = playerEntity.rotation.y;
+  scene.remove(playerEntity);
+  playerEntity = buildUnitMesh(saveData.selectedUnit);
+  playerEntity.position.copy(pos);
+  playerEntity.rotation.y = rot;
+  scene.add(playerEntity);
+}
+
+function spawnWaveEnemies() {
+  const count = 4 + saveData.zone * 2 + wave * 2;
+  const enemyHp = 45 + saveData.zone * 28 + wave * 15;
+
+  for (let i = 0; i < count; i++) {
+    const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.4), MATS.enemy);
+    const angle = (Math.PI * 2 * i) / count;
+    const radius = 26 + Math.random() * 18;
+    eMesh.position.set(Math.cos(angle) * radius, 0.85, Math.sin(angle) * radius);
+    eMesh.userData = { hp: enemyHp, speed: 0.055 + saveData.zone * 0.006, dmg: 6 + saveData.zone * 3 };
+    eMesh.castShadow = true;
+    scene.add(eMesh);
+    enemyMeshes.push(eMesh);
+  }
+}
+
+function firePlayerWeapon() {
+  const stats = getScaledStats(saveData.selectedUnit);
+  if (fireCooldown > 0) return;
+  fireCooldown = stats.rate;
+
+  const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+  bullet.position.copy(playerEntity.position);
+  bullet.position.y += 1.4;
+
+  const dir = new THREE.Vector3(Math.sin(playerEntity.rotation.y), 0, Math.cos(playerEntity.rotation.y));
+  bullet.userData = { vel: dir.multiplyScalar(0.95), dmg: stats.dmg, life: 55 };
+
+  muzzleLight.position.copy(bullet.position);
+  muzzleLight.intensity = 3.5;
+
+  scene.add(bullet);
+  projectileMeshes.push(bullet);
+}
+
+function updateCombatHud() {
+  document.getElementById("hudZone").textContent = saveData.zone;
+  document.getElementById("hudWave").textContent = `${wave}/3`;
+  document.getElementById("hudEnemies").textContent = enemyMeshes.length;
+  const hpPct = Math.max(0, Math.round((currentHp / maxHp) * 100));
+  document.getElementById("hudHpText").textContent = hpPct;
+  document.getElementById("hudHpBar").style.width = hpPct + "%";
+}
+
+function clearCombatEntities() {
+  enemyMeshes.forEach(m => scene.remove(m));
+  projectileMeshes.forEach(m => scene.remove(m));
+  enemyMeshes = [];
+  projectileMeshes = [];
+}
+
+function finishMission(won) {
+  gameState = "lobby";
+  isFiring = false;
+  clearCombatEntities();
+
+  if (won) {
+    lastEarnedCash = 500 + saveData.zone * 250;
+    lastEarnedGold = 10 + saveData.zone * 5;
+    saveData.cash += lastEarnedCash;
+    saveData.gold += lastEarnedGold;
+    saveData.zone++;
+    document.getElementById("resultTitle").textContent = `ZONE ${saveData.zone - 1} CLEARED!`;
+    document.getElementById("resultSummary").textContent = `Earned +${lastEarnedCash} Cash & +${lastEarnedGold} Gold! Zone ${saveData.zone} Unlocked.`;
+  } else {
+    lastEarnedCash = 100;
+    lastEarnedGold = 0;
+    saveData.cash += 100;
+    document.getElementById("resultTitle").textContent = "UNIT DESTROYED — RETREAT";
+    document.getElementById("resultSummary").textContent = "Upgrade your weapons or vehicles and try again! (+100 Cash)";
+  }
+
+  saveGame();
+  document.getElementById("resultModal").classList.remove("hidden");
+}
+
+function claimDoubleReward() {
+  window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
+  saveData.cash += lastEarnedCash;
+  saveData.gold += lastEarnedGold;
+  saveGame();
+  nextZoneAfterWin();
+}
+
+function nextZoneAfterWin() {
+  document.getElementById("resultModal").classList.add("hidden");
+  exitToLobby();
+}
+
+function exitToLobby() {
+  gameState = "lobby";
+  clear
+    camera.position.lerp(
+new THREE.Vector3(playerEntity.position.x, playerEntity.position.y + 11, playerEntity.position.z + 13),
+0.12
+);
+camera.lookAt(playerEntity.position.x, playerEntity.position.y + 1, playerEntity.position.z);
+updateCombatHud();
+if (currentHp <= 0) {
+finishMission(false);
+} else if (enemyMeshes.length === 0) {
+if (wave < 3) {
+wave++;
+spawnWaveEnemies();
+} else {
+finishMission(true);
+}
+}
+}
+renderer.render(scene, camera);
+}
+window.addEventListener("DOMContentLoaded", () => {
+init3DEngine();
+setupControls();
+selectUnit(saveData.selectedUnit);
+updateLobbyUI();
+animate();
+});
+
+---
+
+#### 6. `manifest.json`
+*(Enables instant "Install Game App" directly from your website and packaging for **Google Play Store**, **Palm Store**, and **Apple App Store**.)*
+
+```json
+{
+  "name": "IRON ZONE 3D — Tactical Warfare",
+  "short_name": "IronZone3D",
+  "description": "Ultra-lightweight 3D military action shooter with vehicles, voice chat, and escalating combat zones.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0e13",
+  "theme_color": "#f5b800",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
