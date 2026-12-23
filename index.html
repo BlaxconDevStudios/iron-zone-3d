@@ -1151,32 +1151,165 @@ function nextZoneAfterWin() {
 
 function exitToLobby() {
   gameState = "lobby";
-    camera.position.lerp(
-new THREE.Vector3(playerEntity.position.x, playerEntity.position.y + 11, playerEntity.position.z + 13),
-0.12
-);
-camera.lookAt(playerEntity.position.x, playerEntity.position.y + 1, playerEntity.position.z);
-updateCombatHud();
-if (currentHp <= 0) {
-finishMission(false);
-} else if (enemyMeshes.length === 0) {
-if (wave < 3) {
-wave++;
-spawnWaveEnemies();
-} else {
-finishMission(true);
+  document.getElementById("lobbyScreen").classList.remove("hidden");
+  document.getElementById("combatHud").classList.add("hidden");
+  isFiring = false;
+  moveVec = { x: 0, z: 0 };
 }
-}
-}
-renderer.render(scene, camera);
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (gameState === "lobby" && showcaseMesh) {
+    showcaseMesh.rotation.y += dt * 0.6;
   }
-window.addEventListener("DOMContentLoaded", () => {
-init3DEngine();
+
+  if (gameState === "combat" && playerEntity) {
+    const stats = getScaledStats(savedata.selectedUnit);
+
+    if (moveVec.x !== 0 || moveVec.z !== 0) {
+      playerEntity.position.x += moveVec.x * stats.speed * dt;
+      playerEntity.position.z += moveVec.z * stats.speed * dt;
+      playerEntity.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+    }
+
+    camera.position.lerp(
+      new THREE.Vector3(playerEntity.position.x, playerEntity.position.y + 11, playerEntity.position.z + 13),
+      0.12
+    );
+    camera.lookAt(playerEntity.position.x, playerEntity.position.y + 1, playerEntity.position.z);
+
+    if (fireCooldown > 0) fireCooldown -= dt;
+    if (isFiring && fireCooldown <= 0) {
+      fireBullet();
+      fireCooldown = 1 / stats.rate;
+    }
+
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+      const b = playerBullets[i];
+      b.position.addScaledVector(b.userData.vel, dt);
+      b.userData.life -= dt;
+      let hit = false;
+
+      for (let j = enemyMeshes.length - 1; j >= 0; j--) {
+        const e = enemyMeshes[j];
+        if (b.position.distanceTo(e.position) < 1.6) {
+          e.userData.hp -= b.userData.dmg;
+          spawnExplosion(b.position, 0xffaa00);
+          hit = true;
+          if (e.userData.hp <= 0) {
+            spawnExplosion(e.position, 0xff4400);
+            scene.remove(e);
+            enemyMeshes.splice(j, 1);
+            savedata.challengeKills = Math.min(savedata.challengeTarget, savedata.challengeKills + 1);
+            updateCombatHud();
+          }
+          break;
+        }
+      }
+
+      if (hit || b.userData.life <= 0) {
+        scene.remove(b);
+        playerBullets.splice(i, 1);
+      }
+    }
+
+    for (let i = enemyMeshes.length - 1; i >= 0; i--) {
+      const e = enemyMeshes[i];
+      const toPlayer = new THREE.Vector3().subVectors(playerEntity.position, e.position);
+      const dist = toPlayer.length();
+      toPlayer.y = 0;
+
+      if (dist > 1.8) {
+        toPlayer.normalize();
+        e.position.addScaledVector(toPlayer, e.userData.speed * dt);
+        e.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      } else {
+        currentHp -= 12 * dt;
+        updateCombatHud();
+        if (currentHp <= 0) {
+          finishMission(false);
+          break;
+        }
+      }
+    }
+
+    if (enemyMeshes.length === 0 && gameState === "combat") {
+      if (wave < 3) {
+        wave++;
+        spawnWaveEnemies();
+        updateCombatHud();
+      } else {
+        finishMission(true);
+      }
+    }
+  }
+
+  for (let i = particleMeshes.length - 1; i >= 0; i--) {
+    const p = particleMeshes[i];
+    p.position.addScaledVector(p.userData.vel, dt);
+    p.userData.life -= dt;
+    p.scale.setScalar(Math.max(0.01, p.userData.life * 2));
+    if (p.userData.life <= 0) {
+      scene.remove(p);
+      particleMeshes.splice(i, 1);
+    }
+  }
+
+  if (renderer && scene && camera) {
+    renderer.render(scene, camera);
+  }
+}
+
+function setupControls() {
+  const keys = {};
+  window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    updateKeyMove();
+    if (e.code === "Space") isFiring = true;
+  });
+  window.addEventListener("keyup", (e) => {
+    keys[e.code] = false;
+    updateKeyMove();
+    if (e.code === "Space") isFiring = false;
+  });
+
+  function updateKeyMove() {
+    let x = 0, z = 0;
+    if (keys["KeyW"] || keys["ArrowUp"]) z -= 1;
+    if (keys["KeyS"] || keys["ArrowDown"]) z += 1;
+    if (keys["KeyA"] || keys["ArrowLeft"]) x -= 1;
+    if (keys["KeyD"] || keys["ArrowRight"]) x += 1;
+    const len = Math.hypot(x, z);
+    moveVec = len > 0 ? { x: x / len, z: z / len } : { x: 0, z: 0 };
+  }
+
+  const zone = document.getElementById("joystickZone");
+  const knob = document.getElementById("joystickKnob");
+  if (zone && knob) {
+    zone.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const rect = zone.getBoundingClientRect();
+      const t = e.touches[0];
+      const dx = t.clientX - (rect.left + rect.width / 2);
+      const dy = t.clientY - (rect.top + rect.height / 2);
+      const maxR = rect.width / 2;
+      const dist = Math.min(Math.hypot(dx, dy), maxR);
+      const angle = Math.atan2(dy, dx);
+      knob.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
+      moveVec = { x: (Math.cos(angle) * dist) / maxR, z: (Math.sin(angle) * dist) / maxR };
+    }, { passive: false });
+
+    zone.addEventListener("touchend", () => {
+      knob.style.transform = "translate(0px, 0px)";
+      moveVec = { x: 0, z: 0 };
+    });
+  }
+}
+
 setupControls();
-selectUnit(saveData.selectedUnit);
-updateLobbyUI();
 animate();
-});
 </script>
 </body>
 </html>
