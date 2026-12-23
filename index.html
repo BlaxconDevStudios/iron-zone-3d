@@ -1169,7 +1169,7 @@ function animate() {
   }
 
   if (gameState === "combat" && playerEntity) {
-    const stats = getScaledStats(savedata.selectedUnit);
+    const stats = getScaledStats(saveData.selectedUnit);
 
     if (moveVec.x !== 0 || moveVec.z !== 0) {
       playerEntity.position.x += moveVec.x * stats.speed * dt;
@@ -1204,7 +1204,7 @@ function animate() {
             spawnExplosion(e.position, 0xff4400);
             scene.remove(e);
             enemyMeshes.splice(j, 1);
-            savedata.challengeKills = Math.min(savedata.challengeTarget, savedata.challengeKills + 1);
+            saveData.challengeKills = Math.min(saveData.challengeTarget, saveData.challengeKills + 1);
             updateCombatHud();
           }
           break;
