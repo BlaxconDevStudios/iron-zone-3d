@@ -1157,9 +1157,11 @@ function exitToLobby() {
   isFiring = false;
   moveVec = { x: 0, z: 0 };
 }
+const clock = new THREE.Clock();
 
 function animate() {
   requestAnimationFrame(animate);
+  if (!clock) return;
   const dt = Math.min(clock.getDelta(), 0.05);
 
   if (gameState === "lobby" && showcaseMesh) {
@@ -1183,12 +1185,11 @@ function animate() {
 
     if (fireCooldown > 0) fireCooldown -= dt;
     if (isFiring && fireCooldown <= 0) {
-      fireBullet();
-      fireCooldown = 1 / stats.rate;
+      firePlayerWeapon();
     }
 
-    for (let i = playerBullets.length - 1; i >= 0; i--) {
-      const b = playerBullets[i];
+    for (let i = projectileMeshes.length - 1; i >= 0; i--) {
+      const b = projectileMeshes[i];
       b.position.addScaledVector(b.userData.vel, dt);
       b.userData.life -= dt;
       let hit = false;
@@ -1212,7 +1213,7 @@ function animate() {
 
       if (hit || b.userData.life <= 0) {
         scene.remove(b);
-        playerBullets.splice(i, 1);
+        projectileMeshes.splice(i, 1);
       }
     }
 
@@ -1264,7 +1265,6 @@ function animate() {
 }
 
 function setupControls() {
-  const keys = {};
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
     updateKeyMove();
@@ -1309,8 +1309,20 @@ function setupControls() {
   }
 }
 
-setupControls();
-animate();
+function bootGame() {
+  init3DEngine();
+  setupControls();
+  selectUnit(savedata.selectedUnit);
+  updateLobbyUI();
+  animate();
+}
+
+if (document.readyState === "loading") {
+  window.addEventListener("DOMContentLoaded", bootGame);
+} else {
+  bootGame();
+}
 </script>
 </body>
 </html>
+
