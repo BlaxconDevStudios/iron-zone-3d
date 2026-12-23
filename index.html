@@ -1309,13 +1309,37 @@ function setupControls() {
   }
 }
 
+let isSprinting = false;
+
+function setSprint(state) {
+  isSprinting = state;
+}
+
+function setFiring(state) {
+  isFiring = state;
+  if (state && fireCooldown <= 0 && gameState === "combat") {
+    firePlayerWeapon();
+  }
+}
+
 function bootGame() {
   init3DEngine();
+  if (scene) {
+    scene.background = new THREE.Color(0x1a2639);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const hemi = new THREE.HemisphereLight(0x88ccff, 0x223322, 0.9);
+    scene.add(hemi);
+  }
+  if (camera) {
+    camera.position.set(0, 5, 9);
+    camera.lookAt(0, 1, 0);
+  }
   setupControls();
   selectUnit(savedata.selectedUnit);
   updateLobbyUI();
   animate();
 }
+
 
 if (document.readyState === "loading") {
   window.addEventListener("DOMContentLoaded", bootGame);
