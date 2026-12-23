@@ -1298,8 +1298,10 @@ function setupControls() {
       const maxR = rect.width / 2;
       const dist = Math.min(Math.hypot(dx, dy), maxR);
       const angle = Math.atan2(dy, dx);
-      knob.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`;
-      moveVec = { x: (Math.cos(angle) * dist) / maxR, z: (Math.sin(angle) * dist) / maxR };
+      const nx = Math.cos(angle) * dist;
+      const ny = Math.sin(angle) * dist;
+      knob.style.transform = `translate(${nx}px, ${ny}px)`;
+      moveVec = { x: nx / maxR, z: ny / maxR };
     }, { passive: false });
 
     zone.addEventListener("touchend", () => {
@@ -1339,7 +1341,6 @@ function bootGame() {
   updateLobbyUI();
   animate();
 }
-
 
 if (document.readyState === "loading") {
   window.addEventListener("DOMContentLoaded", bootGame);
