@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0b0e13" />
-  <title>IRON ZONE 3D — Tactical Action & Vehicle Warfare</title>
-  <link rel="manifest" href="manifest.json" />
-  <!-- PASTE YOUR MONETAG VERIFICATION META TAG BELOW -->
-
-  <link rel="stylesheet" href="style.css" />
+  <title>IRON ZONE 3D - Tactical Action & Vehicle Warfare</title>
   <script src="https://cloudflare.com"></script>
   <script src="https://unpkg.com"></script>
+  <script>
+    window.onerror = function(msg, url, line) {
+      alert("Error: " + msg + "\nLine: " + line);
+    };
+  </script>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+
 
   <!-- TOP RESOURCE & CONTROLS BAR -->
   <header class="top-bar">
