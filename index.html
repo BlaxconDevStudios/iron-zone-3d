@@ -648,17 +648,31 @@ function buildEnvironment(zoneNum) {
   scene.add(terrainGroup);
 }
 
-function buildUnitMesh(type) {
-  const g = new THREE.Group();
+    function buildUnitMesh(type) {
+      const g = new THREE.Group();
 
-  if (type === 'rifle') {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.55), MATS.camo);
-    body.position.y = 1.1;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), MATS.steel);
-    head.position.y = 2.05;
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 1.8), MATS.gold);
-    gun.position.set(0.35, 1.35, 0.65);
-    g.add(body, head, gun);
+      if (type === 'rifle') {
+        const placeholder = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), MATS.camo);
+        placeholder.position.y = 0.8;
+        g.add(placeholder);
+
+        const loader = new THREE.GLTFLoader();
+        loader.load('./soldier.glb', (gltf) => {
+          g.remove(placeholder);
+          const model = gltf.scene;
+          model.scale.set(1, 1, 1);
+          model.position.set(0, 0, 0);
+          model.traverse((child) => {
+            if (child.isMesh && !isMobile) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+            }
+          });
+          g.add(model);
+        }, undefined, (err) => {
+          console.error('Failed to load soldier.glb:', err);
+        });
+
   } else if (type === 'jeep') {
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 3.8), MATS.camo);
     chassis.position.y = 0.85;
