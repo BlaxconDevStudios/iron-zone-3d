@@ -516,7 +516,8 @@ let enemyMeshes = [];
 let projectileMeshes = [];
 let particleMeshes = [];
 let terrainGroup = null;
-
+let gameState = 'lobby';
+   
 function createProceduralTexture(baseColor, accentColor, isGold = false) {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -878,7 +879,6 @@ function updateCommsStatus(msg, color) {
   el.style.color = color;
 }
 
-window.addEventListener("DOMContentLoaded", initSquadComms);
     // PASTE YOUR REAL MONETAG SMARTLINK URL BELOW
 const MONETAG_SMARTLINK = "YOUR_MONETAG_SMARTLINK_URL";
 
@@ -912,7 +912,6 @@ let saveData = JSON.parse(localStorage.getItem("ironZoneSave_v1")) || {
   challengeTarget: 10
 };
 
-let gameState = "lobby";
 let currentHp = 100;
 let maxHp = 100;
 let wave = 1;
