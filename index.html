@@ -736,7 +736,8 @@ function setShowcaseUnit(type) {
   showcaseMesh = buildUnitMesh(type);
   scene.add(showcaseMesh);
 }
-
+    }
+   
     const EXP_GEO = new THREE.BoxGeometry(0.28, 0.28, 0.28);
 
     function spawnExplosion3D(pos, colorHex = 0xff7b00) {
@@ -756,30 +757,31 @@ let dataConn = null;
 let localStream = null;
 let isMicEnabled = false;
 
-function initSquadComms() {
-  const randomCode = "SQ-" + Math.floor(1000 + Math.random() * 9000);
-  peer = new Peer(randomCode);
+  function initSquadComms() {
+    if (typeof Peer === 'undefined') return;
+    const randomCode = 'IZ-' + Math.floor(1000 + Math.random() * 9000);
+    peer = new Peer(randomCode);
+    if (!peer) return;
 
-  peer.on("open", id => {
-    document.getElementById("myPeerId").textContent = id;
-  });
-}
-      
-  peer.on("connection", conn => {
-    setupDataConnection(conn);
-    updateCommsStatus("Teammate Connected!", "#4ade80");
-  });
-    
-  peer.on("call", async call => {
-    try {
-      if (!localStream) await enableLowDataMic();
-      call.answer(localStream);
-      handleVoiceStream(call);
-    } catch (err) {
-      appendChatMessage("System", "Allow mic access to answer voice calls.", "sys-msg");
-    }
-  });
-}
+    peer.on('open', id => {
+      document.getElementById('myPeerId').textContent = id;
+    });
+
+    peer.on('connection', conn => {
+      setupDataConnection(conn);
+      updateCommsStatus('Teammate Connected', '#66bb6a');
+    });
+
+    peer.on('call', async call => {
+      try {
+        if (!localStream) await enableVoiceChat();
+        call.answer(localStream);
+        handleRemoteStream(call);
+      } catch (err) {
+        appendChatMessage('System', 'Allow mic access to answer voice calls.', 'sys-msg');
+      }
+    });
+  }
 
 function toggleCommsDrawer() {
   document.getElementById("commsDrawer").classList.toggle("hidden");
