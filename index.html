@@ -662,8 +662,14 @@ function buildEnvironment(zoneNum) {
           loader.load('./soldier.glb', (gltf) => {
             g.remove(placeholder);
             const model = gltf.scene;
-            model.scale.set(1, 1, 1);
+
+            const box = new THREE.Box3().setFromObject(model);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z) || 1;
+            const scaleFactor = 1.8 / maxDim;
+            model.scale.set(scaleFactor, scaleFactor, scaleFactor);
             model.position.set(0, 0, 0);
+
             model.traverse((child) => {
               if (child.isMesh && !isMobile) {
                 child.castShadow = true;
@@ -672,9 +678,8 @@ function buildEnvironment(zoneNum) {
             });
             g.add(model);
           }, undefined, (err) => {
-            console.error('Failed to load soldier.glb:', err);
+            alert('GLB Load Error: ' + (err.message || err));
           });
-        }
 
   } else if (type === 'jeep') {
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 3.8), MATS.camo);
