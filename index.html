@@ -552,57 +552,67 @@ const MATS = {
   enemy: new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.4, metalness: 0.55 })
 };
 
-function init3DEngine() {
-  const canvas = document.getElementById('gameCanvas');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x161d26);
-  scene.fog = new THREE.FogExp2(0x161d26, 0.013);
+    function init3DEngine() {
+      const canvas = document.getElementById('gameCanvas');
+      renderer = new THREE.WebGLRenderer({ 
+        canvas, 
+        antialias: !isMobile, 
+        powerPreference: 'high-performance' 
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(isMobile ? 1 : Math.min(window.devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = !isMobile;
+      renderer.shadowMap.type = THREE.BasicShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
 
-  camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 220);
-  camera.position.set(0, 4.5, 9.5);
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x161d26);
+      scene.fog = new THREE.Fog(0x161d26, 30, 80);
 
-  scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f3f46, 0.9));
+      camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.set(0, 4.5, 9.5);
 
-  dirLight = new THREE.DirectionalLight(0xfff3d6, 1.4);
-  dirLight.position.set(18, 32, 16);
-  dirLight.castShadow = true;
-  dirLight.shadow.mapSize.set(2048, 2048);
-  scene.add(dirLight);
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x3f3f46, 0.9));
 
-  muzzleLight = new THREE.PointLight(0xffaa00, 0, 14);
-  scene.add(muzzleLight);
+      dirLight = new THREE.DirectionalLight(0xfff3d6, 1.4);
+      dirLight.position.set(18, 32, 16);
+      dirLight.castShadow = !isMobile;
+      dirLight.shadow.mapSize.set(512, 512);
+      scene.add(dirLight);
 
-  buildEnvironment(1);
-  setShowcaseUnit('rifle');
+      muzzleLight = new THREE.PointLight(0xffaa00, 0, 14);
+      scene.add(muzzleLight);
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-}
+      buildEnvironment(1);
+      setShowcaseUnit('rifle');
 
-function setGraphicsQuality(level) {
-  if (!renderer) return;
-  if (level === 'ultra') {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-  } else if (level === 'medium') {
-    renderer.setPixelRatio(1.25);
-    renderer.shadowMap.enabled = true;
-  } else {
-    renderer.setPixelRatio(0.85);
-    renderer.shadowMap.enabled = false;
-  }
-}
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const defaultGfx = isMobile ? 'low' : 'medium';
+      document.getElementById('gfxQuality').value = defaultGfx;
+      setGraphicsQuality(defaultGfx);
+    }
+
+    function setGraphicsQuality(level) {
+      if (!renderer) return;
+      if (level === 'ultra') {
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.shadowMap.enabled = true;
+      } else if (level === 'medium') {
+        renderer.setPixelRatio(1);
+        renderer.shadowMap.enabled = !isMobile;
+      } else {
+        renderer.setPixelRatio(0.8);
+        renderer.shadowMap.enabled = false;
+      }
+    }
 
 function buildEnvironment(zoneNum) {
   if (terrainGroup) scene.remove(terrainGroup);
