@@ -656,22 +656,24 @@ function buildEnvironment(zoneNum) {
         placeholder.position.y = 0.8;
         g.add(placeholder);
 
-        const loader = new THREE.GLTFLoader();
-        loader.load('./soldier.glb', (gltf) => {
-          g.remove(placeholder);
-          const model = gltf.scene;
-          model.scale.set(1, 1, 1);
-          model.position.set(0, 0, 0);
-          model.traverse((child) => {
-            if (child.isMesh && !isMobile) {
-              child.castShadow = true;
-              child.receiveShadow = true;
-            }
+                if (THREE.GLTFLoader) {
+          const loader = new THREE.GLTFLoader();
+          loader.load('./soldier.glb', (gltf) => {
+            g.remove(placeholder);
+            const model = gltf.scene;
+            model.scale.set(1, 1, 1);
+            model.position.set(0, 0, 0);
+            model.traverse((child) => {
+              if (child.isMesh && !isMobile) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+              }
+            });
+            g.add(model);
+          }, undefined, (err) => {
+            console.error('Failed to load soldier.glb:', err);
           });
-          g.add(model);
-        }, undefined, (err) => {
-          console.error('Failed to load soldier.glb:', err);
-        });
+        }
 
   } else if (type === 'jeep') {
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 3.8), MATS.camo);
