@@ -586,8 +586,8 @@ const MATS = {
       scene.add(muzzleLight);
 
       buildEnvironment(1);
-      setShowcaseUnit('rifle');
-
+      selectUnit('rifle');
+      
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
