@@ -762,12 +762,13 @@ function initSquadComms() {
   peer.on("open", id => {
     document.getElementById("myPeerId").textContent = id;
   });
-
+}
+      
   peer.on("connection", conn => {
     setupDataConnection(conn);
     updateCommsStatus("Teammate Connected!", "#4ade80");
   });
-
+    
   peer.on("call", async call => {
     try {
       if (!localStream) await enableLowDataMic();
