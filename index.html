@@ -6,7 +6,7 @@
   <title>IRON ZONE 3D - Tactical Action & Vehicle Warfare</title>
   
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="http://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   
   <script>
@@ -319,6 +319,83 @@ body, html {
   .right-panel { width: 180px; padding: 8px; }
   .unit-header h2 { font-size: 12px; }
 }</style>
+
+.stamina-wrap { position:absolute; left:12px; top:70px; width:170px; pointer-events:none; }
+.stamina-label { font-size:10px; font-weight:900; color:#dbeafe; }
+.stamina-bar { height:7px; border:1px solid rgba(255,255,255,.7); background:rgba(0,0,0,.65); border-radius:4px; margin-top:3px; }
+.stamina-fill { height:100%; width:100%; background:#38bdf8; transition:width .08s; }
+.weapon-strip { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:8px; pointer-events:auto; }
+.weapon-chip { background:rgba(10,16,24,.92); border:1px solid #526174; border-radius:6px; padding:6px 9px; min-width:92px; text-align:center; }
+.weapon-chip strong { display:block; color:#f5b800; font-size:11px; }
+.weapon-chip span { font-size:10px; color:#dbe4ef; }
+.combat-buttons { bottom:20px; flex-wrap:wrap; width:210px; justify-content:flex-end; }
+.ctrl-btn.action-btn { width:58px; height:58px; font-size:9px; background:rgba(24,33,47,.92); }
+.ctrl-btn.aim-btn { border-color:#93c5fd; background:rgba(37,99,235,.82); }
+.ctrl-btn.reload-btn { border-color:#fde68a; }
+.ctrl-btn.switch-btn { border-color:#86efac; }
+.ctrl-btn.crouch-btn { width:54px; height:54px; font-size:8px; }
+.ctrl-btn.fire-btn { width:82px; height:82px; order:2; }
+.gadget-row { position:absolute; right:20px; bottom:190px; display:flex; gap:8px; pointer-events:auto; }
+.gadget-btn { width:62px; height:44px; border:1px solid #94a3b8; border-radius:7px; background:rgba(15,23,42,.9); color:#fff; font-size:9px; font-weight:900; }
+.scope-hud { position:fixed; inset:54px 0 0 0; z-index:18; pointer-events:none; display:none; }
+.scope-hud.active { display:block; }
+.scope-ring { position:absolute; width:min(54vw,480px); aspect-ratio:1; left:50%; top:50%; transform:translate(-50%,-50%); border:3px solid rgba(20,20,20,.92); border-radius:50%; box-shadow:0 0 0 999px rgba(0,0,0,.58), inset 0 0 30px rgba(0,0,0,.9); }
+.scope-ring::before,.scope-ring::after { content:""; position:absolute; background:rgba(20,20,20,.9); }
+.scope-ring::before { width:2px; height:100%; left:50%; }
+.scope-ring::after { height:2px; width:100%; top:50%; }
+.scope-controls { position:absolute; right:16px; top:90px; pointer-events:auto; display:flex; flex-direction:column; gap:7px; align-items:flex-end; }
+.scope-controls input { width:130px; accent-color:#f5b800; }
+.night-btn { border:1px solid #86efac; border-radius:5px; background:rgba(16,45,27,.9); color:#fff; padding:7px 9px; font-size:10px; font-weight:900; }
+.sector-panel { position:absolute; right:255px; top:12px; width:235px; background:rgba(15,20,28,.92); border:1px solid #526174; border-radius:6px; padding:9px; pointer-events:auto; }
+.sector-panel h3 { font-size:12px; color:#f5b800; margin-bottom:7px; }
+.sector-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sector-card { border:1px solid #394659; background:#1b2430; border-radius:5px; padding:7px; font-size:10px; cursor:pointer; }
+.sector-card.locked { opacity:.48; cursor:not-allowed; }
+.sector-card.active { border-color:#f5b800; background:#29303a; }
+.armory-panel { position:absolute; left:12px; top:12px; width:190px; background:rgba(15,20,28,.92); border:1px solid #526174; border-radius:6px; padding:9px; pointer-events:auto; }
+.armory-panel h3 { font-size:12px; color:#f5b800; margin-bottom:6px; }
+.upgrade-row { display:grid; grid-template-columns:1fr 34px 42px; gap:4px; align-items:center; margin:4px 0; font-size:9px; }
+.upgrade-row button { border:1px solid #52b788; background:#235b45; color:#fff; border-radius:3px; padding:4px 2px; font-size:9px; }
+.cover-hint { position:absolute; left:50%; top:74px; transform:translateX(-50%); background:rgba(0,0,0,.65); border:1px solid #64748b; border-radius:4px; padding:5px 8px; font-size:10px; display:none; }
+.cover-hint.active { display:block; }
+.enemy-health { pointer-events:none; }
+.bulletcam-vignette { position:fixed; inset:0; z-index:19; display:none; pointer-events:none; box-shadow:inset 0 0 140px 55px #000; }
+.bulletcam-vignette.active { display:block; }
+.crosshair {
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:18px;
+  height:18px;
+  transform:translate(-50%,-50%);
+  border:1px solid rgba(255,255,255,.78);
+  border-radius:50%;
+  pointer-events:none;
+  opacity:.7;
+}
+.crosshair::before,.crosshair::after {
+  content:"";
+  position:absolute;
+  background:rgba(255,255,255,.78);
+}
+.crosshair::before { width:24px; height:1px; left:-4px; top:8px; }
+.crosshair::after { height:24px; width:1px; left:8px; top:-4px; }
+.mission-objective {
+  min-width:170px;
+  text-align:center;
+  color:#f5b800;
+  font-size:10px;
+}
+@media (max-width:640px) {
+  .left-panel,.right-panel { display:none; }
+  .armory-panel { width:150px; }
+  .sector-panel { width:180px; }
+  .combat-buttons { width:190px; right:10px; bottom:12px; }
+  .joystick-zone { bottom:12px; left:10px; width:94px; height:94px; }
+  .weapon-strip { bottom:118px; }
+  .gadget-row { right:10px; bottom:132px; }
+  .stamina-wrap { top:58px; }
+}</style>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -355,6 +432,24 @@ body, html {
 
   <!-- HANGAR / LOBBY SCREEN -->
   <main id="lobbyScreen" class="overlay-screen">
+    <div class="armory-panel">
+      <h3>MODULAR ARMORY</h3>
+      <div id="armoryUpgrades">
+        <div class="upgrade-row"><span>Barrel</span><b id="upgradeBarrelLevel">0</b><button onclick="buyModule('barrel')">+500</button></div>
+        <div class="upgrade-row"><span>Ordnance</span><b id="upgradeOrdnanceLevel">0</b><button onclick="buyModule('ordnance')">+500</button></div>
+        <div class="upgrade-row"><span>Optics</span><b id="upgradeOpticsLevel">0</b><button onclick="buyModule('optics')">+500</button></div>
+        <div class="upgrade-row"><span>Magazine</span><b id="upgradeMagazineLevel">0</b><button onclick="buyModule('magazine')">+500</button></div>
+      </div>
+    </div>
+
+    <div class="sector-panel">
+      <h3>SECTOR MAP</h3>
+      <div class="sector-grid">
+        <button id="sectorCard1" class="sector-card active" onclick="selectSector(1)">01<br><b>RUSTWATER COAST</b></button>
+        <button id="sectorCard2" class="sector-card" onclick="selectSector(2)">02<br><b>IRON DELTA</b></button>
+      </div>
+    </div>
+
     <div class="left-panel">
       <div class="promo-card" onclick="openShop()">
         <div class="badge-red">FREE COINS</div>
@@ -428,6 +523,7 @@ body, html {
   <section id="combatHud" class="combat-hud hidden">
     <div class="mission-banner">
       <div>ZONE <span id="hudZone">1</span> — WAVE <span id="hudWave">1/3</span></div>
+      <div id="missionObjective" class="mission-objective">OBJECTIVE: CLEAR THE SECTOR</div>
       <div>ENEMIES: <span id="hudEnemies">10</span></div>
       <button class="btn-abort" onclick="exitToLobby()">✖ LOBBY</button>
     </div>
@@ -436,17 +532,44 @@ body, html {
       <div class="hp-label">HP: <span id="hudHpText">100</span>%</div>
       <div class="hp-bar-outer"><div id="hudHpBar" class="hp-bar-inner"></div></div>
     </div>
+    <div class="stamina-wrap">
+      <div class="stamina-label">SPRINT STAMINA</div>
+      <div class="stamina-bar"><div id="staminaFill" class="stamina-fill"></div></div>
+    </div>
+    <div id="coverHint" class="cover-hint">COVER ACTIVE — C to stand</div>
+    <div id="crosshair" class="crosshair"></div>
 
     <div id="joystickZone" class="joystick-zone">
       <div id="joystickKnob" class="joystick-knob"></div>
     </div>
 
+    <div class="weapon-strip">
+      <div class="weapon-chip"><strong id="weaponName">ASSAULT RIFLE</strong><span id="weaponAmmo">30 / 120</span></div>
+    </div>
+
+    <div class="gadget-row">
+      <button id="focusBtn" class="gadget-btn" onclick="toggleFocus()">⏱️ FOCUS</button>
+      <button id="missileBtn" class="gadget-btn" onclick="fireTacticalMissile()">🚀 MISSILE</button>
+    </div>
+
     <div class="combat-buttons">
       <button class="ctrl-btn vehicle-btn" onclick="cycleActiveVehicle()">🚙 RIDE / UNIT</button>
-      <button class="ctrl-btn sprint-btn" onmousedown="setSprint(true)" onmouseup="setSprint(false)" ontouchstart="setSprint(true)" ontouchend="setSprint(false)">⚡ RUN</button>
+      <button id="sprintBtn" class="ctrl-btn sprint-btn" onclick="toggleSprint()">⚡ RUN</button>
+      <button class="ctrl-btn action-btn crouch-btn" onclick="toggleCrouch()">🛡️ COVER</button>
+      <button class="ctrl-btn action-btn aim-btn" onclick="toggleAim()">◉ AIM</button>
+      <button class="ctrl-btn action-btn reload-btn" onclick="reloadWeapon()">↻ RELOAD</button>
+      <button class="ctrl-btn action-btn switch-btn" onclick="cycleWeapon()">⇄ WEAPON</button>
       <button class="ctrl-btn fire-btn" onmousedown="setFiring(true)" onmouseup="setFiring(false)" ontouchstart="setFiring(true)" ontouchend="setFiring(false)">🔥 FIRE</button>
     </div>
   </section>
+  <div id="scopeHud" class="scope-hud">
+    <div class="scope-ring"></div>
+    <div class="scope-controls">
+      <input id="zoomSlider" type="range" min="3" max="12" value="6" step="1" oninput="setScopeZoom(this.value)" />
+      <button id="nightVisionBtn" class="night-btn" onclick="toggleNightVision()">NIGHT VISION: OFF</button>
+    </div>
+  </div>
+  <div id="bulletCamVignette" class="bulletcam-vignette"></div>
 
   <!-- SQUAD VOICE & TEXT CHAT DRAWER -->
   <aside id="commsDrawer" class="comms-drawer hidden">
@@ -616,6 +739,8 @@ const MATS = {
 function buildEnvironment(zoneNum) {
   if (terrainGroup) scene.remove(terrainGroup);
   terrainGroup = new THREE.Group();
+  coverMeshes = [];
+  baseGate = null;
 
   const isNaval = zoneNum % 4 === 0;
   const groundMat = new THREE.MeshStandardMaterial({
@@ -642,8 +767,18 @@ function buildEnvironment(zoneNum) {
       box.castShadow = true;
       box.receiveShadow = true;
       terrainGroup.add(box);
+      coverMeshes.push(box);
     }
   }
+
+  baseGate = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 5.5, 1.2),
+    new THREE.MeshStandardMaterial({ color: 0x7a4e24, roughness: 0.7, metalness: 0.25 })
+  );
+  baseGate.position.set(0, 2.75, -72);
+  baseGate.castShadow = true;
+  baseGate.receiveShadow = true;
+  terrainGroup.add(baseGate);
   scene.add(terrainGroup);
 }
 
@@ -678,6 +813,7 @@ function buildEnvironment(zoneNum) {
           }, undefined, (err) => {
             alert('GLB Load Error: ' + (err.message || err));
           });
+        }
 
   } else if (type === 'jeep') {
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 3.8), MATS.camo);
@@ -906,8 +1042,10 @@ let saveData = JSON.parse(localStorage.getItem("ironZoneSave_v1")) || {
   cash: 1750,
   gold: 75,
   zone: 1,
+  sector: 1,
   selectedUnit: "rifle",
   unitLevels: { rifle: 1, jeep: 1, tank: 1, chopper: 1, drone: 1, ship: 1 },
+  modules: { barrel: 0, ordnance: 0, optics: 0, magazine: 0 },
   adProgress: { pack_1: 0, pack_2: 0, pack_3: 0, pack_4: 0, pack_5: 0, pack_6: 0 },
   challengeKills: 0,
   challengeTarget: 10
@@ -925,6 +1063,25 @@ let lastEarnedCash = 0;
 let lastEarnedGold = 0;
 let adCooldownPackId = null;
 let deferredInstallPrompt = null;
+let stamina = 100;
+let isCrouched = false;
+let cameraYaw = 0;
+let cameraPitch = 0.42;
+let aimMode = false;
+let nightVision = false;
+let focusActive = false;
+let focusTimer = 0;
+let missileReady = true;
+let barrelMeshes = [];
+let coverMeshes = [];
+let baseGate = null;
+let missionType = "infantry";
+let currentWeapon = "rifle";
+let weaponAmmo = { rifle: 30, sniper: 5, rpg: 3 };
+let weaponReserve = { rifle: 120, sniper: 18, rpg: 6 };
+let isReloading = false;
+let bulletCam = null;
+let enemyShootCooldown = 1;
 
 function saveGame() {
   localStorage.setItem("ironZoneSave_v1", JSON.stringify(saveData));
@@ -934,16 +1091,37 @@ function saveGame() {
 function getScaledStats(unitKey) {
   const base = UNIT_CATALOG[unitKey];
   const lvl = saveData.unitLevels[unitKey] || 1;
+  const modules = saveData.modules || { barrel:0, ordnance:0, optics:0, magazine:0 };
   return {
-    dmg: Math.round(base.dmg * (1 + (lvl - 1) * 0.25)),
-    hp: Math.round(base.hp * (1 + (lvl - 1) * 0.25)),
+    dmg: Math.round(base.dmg * (1 + (lvl - 1) * 0.25 + (modules.barrel || 0) * 0.08 + (modules.ordnance || 0) * 0.05)),
+    hp: Math.round(base.hp * (1 + (lvl - 1) * 0.25 + (modules.ordnance || 0) * 0.06)),
     rate: Math.max(4, Math.round(base.rate * Math.pow(0.95, lvl - 1))),
     speed: base.speed + (lvl - 1) * 0.01,
     upgradeCost: lvl * 500
   };
 }
 
+function buyModule(moduleName) {
+  saveData.modules[moduleName] = saveData.modules[moduleName] || 0;
+  if (saveData.cash < 500) { openShop(); return; }
+  if (saveData.modules[moduleName] >= 5) return;
+  saveData.cash -= 500;
+  saveData.modules[moduleName]++;
+  saveGame();
+  updateLobbyUI();
+}
+
+function selectSector(sector) {
+  if (sector === 2 && saveData.zone < 2) return;
+  saveData.sector = sector;
+  buildEnvironment(sector);
+  saveGame();
+  updateLobbyUI();
+}
+
 function updateLobbyUI() {
+  if (!saveData.modules) saveData.modules = { barrel:0, ordnance:0, optics:0, magazine:0 };
+  if (!saveData.sector) saveData.sector = 1;
   document.getElementById("cashDisplay").textContent = saveData.cash.toLocaleString();
   document.getElementById("goldDisplay").textContent = saveData.gold.toLocaleString();
   document.getElementById("playerRank").textContent = "Z" + saveData.zone;
@@ -967,6 +1145,16 @@ function updateLobbyUI() {
   const pct = Math.min(100, Math.round((saveData.challengeKills / saveData.challengeTarget) * 100));
   document.getElementById("challengeDesc").textContent = `Eliminate ${saveData.challengeTarget} enemies (${saveData.challengeKills}/${saveData.challengeTarget})`;
   document.getElementById("challengeFill").style.width = pct + "%";
+
+  Object.keys(saveData.modules).forEach(name => {
+    const el = document.getElementById("upgrade" + name.charAt(0).toUpperCase() + name.slice(1) + "Level");
+    if (el) el.textContent = saveData.modules[name] || 0;
+  });
+  const modulePower = Object.values(saveData.modules).reduce((sum, level) => sum + level, 0) * 18;
+  document.getElementById("powerStat").textContent = stats.dmg * 4 + stats.hp + modulePower;
+  document.getElementById("sectorCard1").classList.toggle("active", saveData.sector === 1);
+  document.getElementById("sectorCard2").classList.toggle("locked", saveData.zone < 2);
+  document.getElementById("sectorCard2").classList.toggle("active", saveData.sector === 2);
 }
 
 function selectUnit(unitKey) {
@@ -1065,14 +1253,26 @@ function startMission() {
   gameState = "combat";
   document.getElementById("lobbyScreen").classList.add("hidden");
   document.getElementById("combatHud").classList.remove("hidden");
+  missionType = saveData.sector === 2 ? "sniper" : "vehicle";
+  document.getElementById("missionObjective").textContent =
+    missionType === "sniper"
+      ? "OBJECTIVE: SNIPER INTERDICTION"
+      : "OBJECTIVE: VEHICLE / GATE ASSAULT";
 
   if (showcaseMesh) scene.remove(showcaseMesh);
-  buildEnvironment(saveData.zone);
+  buildEnvironment(saveData.sector || saveData.zone);
 
   const stats = getScaledStats(saveData.selectedUnit);
   maxHp = stats.hp;
   currentHp = maxHp;
   wave = 1;
+  stamina = 100;
+  isCrouched = false;
+  aimMode = false;
+  currentWeapon = "rifle";
+  weaponAmmo.rifle = 30;
+  weaponAmmo.sniper = 5;
+  weaponAmmo.rpg = 3;
 
   if (playerEntity) scene.remove(playerEntity);
   playerEntity = buildUnitMesh(saveData.selectedUnit);
@@ -1081,6 +1281,7 @@ function startMission() {
   clearCombatEntities();
   spawnWaveEnemies();
   updateCombatHud();
+  updateWeaponHud();
 }
 
 function cycleActiveVehicle() {
@@ -1102,34 +1303,267 @@ function spawnWaveEnemies() {
   const enemyHp = 45 + saveData.zone * 28 + wave * 15;
 
   for (let i = 0; i < count; i++) {
-    const eMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.6, 1.4), MATS.enemy);
+    const eMesh = new THREE.Group();
+    const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.7, 0.8), MATS.enemy);
+    placeholder.position.y = 0.85;
+    eMesh.add(placeholder);
     const angle = (Math.PI * 2 * i) / count;
     const radius = 26 + Math.random() * 18;
-    eMesh.position.set(Math.cos(angle) * radius, 0.85, Math.sin(angle) * radius);
-    eMesh.userData = { hp: enemyHp, speed: 0.055 + saveData.zone * 0.006, dmg: 6 + saveData.zone * 3 };
-    eMesh.castShadow = true;
+    eMesh.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    eMesh.userData = {
+      hp: enemyHp,
+      maxHp: enemyHp,
+      speed: 1.15 + saveData.zone * 0.12,
+      dmg: 6 + saveData.zone * 3,
+      coverTimer: 2 + Math.random() * 4,
+      inCover: false,
+      shootTimer: 0.5 + Math.random(),
+      patrolTimer: 2 + Math.random() * 3,
+      patrolAngle: angle + Math.PI * 0.5
+    };
+    const health = createEnemyHealthBar();
+    health.position.y = 2.25;
+    health.name = "enemyHealth";
+    eMesh.add(health);
+
+    if (THREE.GLTFLoader) {
+      const loader = new THREE.GLTFLoader();
+      loader.load('./soldier.glb', gltf => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const scaleFactor = 1.8 / (Math.max(size.x, size.y, size.z) || 1);
+        model.scale.setScalar(scaleFactor);
+        model.traverse(child => {
+          if (child.isMesh) { child.castShadow = !isMobile; child.receiveShadow = !isMobile; }
+        });
+        eMesh.remove(placeholder);
+        eMesh.add(model);
+      });
+    }
     scene.add(eMesh);
     enemyMeshes.push(eMesh);
+  }
+
+  spawnExplosiveBarrels();
+}
+
+function createEnemyHealthBar() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128; canvas.height = 16;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgba(0,0,0,.8)"; ctx.fillRect(0, 0, 128, 16);
+  ctx.fillStyle = "#ef4444"; ctx.fillRect(2, 2, 124, 12);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
+  sprite.scale.set(1.8, 0.22, 1);
+  sprite.userData.canvas = canvas;
+  sprite.userData.texture = sprite.material.map;
+  return sprite;
+}
+
+function updateEnemyHealthBar(enemy) {
+  const sprite = enemy.getObjectByName("enemyHealth");
+  if (!sprite) return;
+  const ctx = sprite.userData.canvas.getContext("2d");
+  ctx.clearRect(0, 0, 128, 16);
+  ctx.fillStyle = "rgba(0,0,0,.8)"; ctx.fillRect(0, 0, 128, 16);
+  ctx.fillStyle = "#ef4444"; ctx.fillRect(2, 2, 124 * Math.max(0, enemy.userData.hp / enemy.userData.maxHp), 12);
+  sprite.userData.texture.needsUpdate = true;
+}
+
+function spawnExplosiveBarrels() {
+  barrelMeshes.forEach(barrel => scene.remove(barrel));
+  barrelMeshes = [];
+  for (let i = 0; i < 7; i++) {
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.65, 0.65, 1.25, 12),
+      new THREE.MeshStandardMaterial({ color: 0xc62828, roughness: 0.45, metalness: 0.35 })
+    );
+    barrel.position.set((Math.random() - 0.5) * 70, 0.625, (Math.random() - 0.5) * 70);
+    barrel.userData = { hp: 40, exploded: false };
+    scene.add(barrel);
+    barrelMeshes.push(barrel);
+  }
+}
+
+function explodeBarrel(barrel) {
+  if (!barrel || barrel.userData.exploded) return;
+  barrel.userData.exploded = true;
+  spawnExplosion3D(barrel.position, 0xff3b00);
+  enemyMeshes.forEach(enemy => {
+    if (enemy.position.distanceTo(barrel.position) < 8) {
+      damageEnemy(enemy, 100 + saveData.zone * 20);
+    }
+  });
+  scene.remove(barrel);
+  barrelMeshes = barrelMeshes.filter(b => b !== barrel);
+}
+
+function damageEnemy(enemy, damage) {
+  enemy.userData.hp -= damage;
+  updateEnemyHealthBar(enemy);
+  if (enemy.userData.hp <= 0) {
+    const isFinal = enemyMeshes.length === 1 && wave === 3;
+    spawnExplosion3D(enemy.position, 0xff4400);
+    scene.remove(enemy);
+    enemyMeshes.splice(enemyMeshes.indexOf(enemy), 1);
+    saveData.challengeKills = Math.min(saveData.challengeTarget, saveData.challengeKills + 1);
+    updateCombatHud();
+    if (isFinal) triggerBulletCam(enemy.position.clone());
   }
 }
 
 function firePlayerWeapon() {
   const stats = getScaledStats(saveData.selectedUnit);
   if (fireCooldown > 0) return;
-  fireCooldown = stats.rate;
+  if (isReloading) return;
+  const config = {
+    rifle: { ammo: 30, reserve: 120, damage: stats.dmg, speed: 48, cooldown: 0.09, size: 0.12 },
+    sniper: { ammo: 5, reserve: 18, damage: stats.dmg * 3.2, speed: 78, cooldown: 0.85, size: 0.09 },
+    rpg: { ammo: 3, reserve: 6, damage: stats.dmg * 4.5, speed: 28, cooldown: 1.1, size: 0.24 }
+  }[currentWeapon];
+  if (weaponAmmo[currentWeapon] <= 0) { reloadWeapon(); return; }
 
-  const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-  bullet.position.copy(playerEntity.position);
-  bullet.position.y += 1.4;
+  weaponAmmo[currentWeapon]--;
+  fireCooldown = config.cooldown;
+  updateWeaponHud();
 
-  const dir = new THREE.Vector3(Math.sin(playerEntity.rotation.y), 0, Math.cos(playerEntity.rotation.y));
-  bullet.userData = { vel: dir.multiplyScalar(0.95), dmg: stats.dmg, life: 55 };
+  const bullet = new THREE.Mesh(
+    new THREE.SphereGeometry(config.size, 8, 8),
+    new THREE.MeshBasicMaterial({ color: currentWeapon === "rpg" ? 0xff3b00 : 0xffd166 })
+  );
+  const forward = new THREE.Vector3();
+  camera.getWorldDirection(forward);
+  bullet.position.copy(camera.position).add(forward.clone().multiplyScalar(1.2));
+  bullet.userData = { vel: forward.multiplyScalar(config.speed), dmg: config.damage, life: 3.2, weapon: currentWeapon };
 
   muzzleLight.position.copy(bullet.position);
-  muzzleLight.intensity = 3.5;
-
+  muzzleLight.intensity = 4;
+  setTimeout(() => { muzzleLight.intensity = 0; }, 45);
   scene.add(bullet);
   projectileMeshes.push(bullet);
+}
+
+function cycleWeapon() {
+  const order = ["rifle", "sniper", "rpg"];
+  currentWeapon = order[(order.indexOf(currentWeapon) + 1) % order.length];
+  aimMode = false;
+  document.getElementById("scopeHud").classList.remove("active");
+  updateWeaponHud();
+}
+
+function getWeaponCapacity(type) {
+  const magazineBonus = saveData.modules && saveData.modules.magazine ? saveData.modules.magazine : 0;
+  if (type === "rifle") return 30 + magazineBonus * 5;
+  if (type === "sniper") return 5 + Math.floor(magazineBonus / 2);
+  return 3;
+}
+
+function reloadWeapon() {
+  if (isReloading || weaponAmmo[currentWeapon] >= getWeaponCapacity(currentWeapon)) return;
+  if (weaponReserve[currentWeapon] <= 0) return;
+  isReloading = true;
+  updateWeaponHud();
+  setTimeout(() => {
+    const capacity = getWeaponCapacity(currentWeapon);
+    const needed = capacity - weaponAmmo[currentWeapon];
+    const loaded = Math.min(needed, weaponReserve[currentWeapon]);
+    weaponAmmo[currentWeapon] += loaded;
+    weaponReserve[currentWeapon] -= loaded;
+    isReloading = false;
+    updateWeaponHud();
+  }, 1100);
+}
+
+function toggleAim() {
+  aimMode = !aimMode;
+  document.getElementById("scopeHud").classList.toggle("active", aimMode);
+}
+
+function setScopeZoom(value) {
+  const opticsBonus = (saveData.modules && saveData.modules.optics) ? saveData.modules.optics : 0;
+  if (camera) camera.fov = Math.max(8, Number(value) * 3 - opticsBonus * 1.5);
+  if (camera) camera.updateProjectionMatrix();
+}
+
+function toggleNightVision() {
+  nightVision = !nightVision;
+  document.getElementById("nightVisionBtn").textContent = "NIGHT VISION: " + (nightVision ? "ON" : "OFF");
+  scene.background = new THREE.Color(nightVision ? 0x092d1f : (saveData.sector === 2 ? 0x3d3528 : 0x161d26));
+}
+
+function toggleCrouch() {
+  isCrouched = !isCrouched;
+  document.getElementById("coverHint").classList.toggle("active", isCrouched);
+}
+
+function toggleFocus() {
+  if (focusTimer > 0) return;
+  focusActive = true;
+  focusTimer = 5;
+  document.getElementById("focusBtn").textContent = "⏱️ FOCUS ON";
+}
+
+function fireTacticalMissile() {
+  if (!missileReady || !playerEntity) return;
+  missileReady = false;
+  const missile = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 1.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf5b800, emissive: 0xff3b00 })
+  );
+  missile.position.copy(playerEntity.position).add(new THREE.Vector3(0, 1.5, 0));
+  const forward = new THREE.Vector3();
+  camera.getWorldDirection(forward);
+  missile.userData = { vel: forward.multiplyScalar(32), life: 4, missile: true };
+  scene.add(missile);
+  projectileMeshes.push(missile);
+  document.getElementById("missileBtn").textContent = "🚀 READY";
+  setTimeout(() => { missileReady = true; document.getElementById("missileBtn").textContent = "🚀 MISSILE"; }, 8000);
+}
+
+function updateWeaponHud() {
+  const names = { rifle: "ASSAULT RIFLE", sniper: "PRIMARY SNIPER", rpg: "RPG-7" };
+  document.getElementById("weaponName").textContent = names[currentWeapon];
+  document.getElementById("weaponAmmo").textContent = isReloading
+    ? "RELOADING..."
+    : `${weaponAmmo[currentWeapon]} / ${weaponReserve[currentWeapon]}`;
+}
+
+function enemyShoot(enemy) {
+  const start = enemy.position.clone();
+  start.y += 1.25;
+  const muzzle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffc400 })
+  );
+  muzzle.position.copy(start);
+  scene.add(muzzle);
+  particleMeshes.push(muzzle);
+  muzzle.userData = { vel: new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.12, (Math.random() - 0.5) * 0.1), life: 0.12 };
+
+  const toward = playerEntity.position.clone().sub(start).normalize();
+  const tracer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.018, 0.018, 2.5, 5),
+    new THREE.MeshBasicMaterial({ color: 0xffa200 })
+  );
+  tracer.position.copy(start).add(toward.multiplyScalar(1.25));
+  tracer.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toward);
+  scene.add(tracer);
+  particleMeshes.push(tracer);
+  tracer.userData = { vel: new THREE.Vector3(0, 0, 0), life: 0.12 };
+
+  if (enemy.position.distanceTo(playerEntity.position) < 22) {
+    currentHp = Math.max(0, currentHp - enemy.userData.dmg);
+    updateCombatHud();
+    if (currentHp <= 0) finishMission(false);
+  }
+}
+
+function triggerBulletCam(finalPosition) {
+  if (bulletCam) return;
+  bulletCam = { target: finalPosition, time: 3 };
+  document.getElementById("bulletCamVignette").classList.add("active");
+  isFiring = false;
 }
 
 function updateCombatHud() {
@@ -1144,8 +1578,10 @@ function updateCombatHud() {
 function clearCombatEntities() {
   enemyMeshes.forEach(m => scene.remove(m));
   projectileMeshes.forEach(m => scene.remove(m));
+  barrelMeshes.forEach(m => scene.remove(m));
   enemyMeshes = [];
   projectileMeshes = [];
+  barrelMeshes = [];
 }
 
 function finishMission(won) {
@@ -1198,7 +1634,8 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   if (!clock) return;
-  const dt = Math.min(clock.getDelta(), 0.05);
+  let dt = Math.min(clock.getDelta(), 0.05);
+  if (focusActive) dt *= 0.45;
 
   if (gameState === "lobby" && showcaseMesh) {
     showcaseMesh.rotation.y += dt * 0.6;
@@ -1208,20 +1645,62 @@ function animate() {
     const stats = getScaledStats(saveData.selectedUnit);
 
     if (moveVec.x !== 0 || moveVec.z !== 0) {
-      playerEntity.position.x += moveVec.x * stats.speed * dt;
-      playerEntity.position.z += moveVec.z * stats.speed * dt;
-      playerEntity.rotation.y = Math.atan2(moveVec.x, moveVec.z);
+      const canSprint = isSprinting && stamina > 0 && !isCrouched;
+      if (canSprint) stamina = Math.max(0, stamina - 24 * dt);
+      else stamina = Math.min(100, stamina + 14 * dt);
+      const speed = stats.speed * (canSprint ? 1.75 : 1) * (isCrouched ? 0.45 : 1);
+      const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+      const right = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw));
+      const movement = forward.multiplyScalar(-moveVec.z).add(right.multiplyScalar(moveVec.x));
+      const nextPosition = playerEntity.position.clone();
+      nextPosition.addScaledVector(movement.normalize(), speed * 10 * dt);
+      nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -72, 72);
+      nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -72, 72);
+      const blockedByCover = coverMeshes.some(cover => {
+        const box = new THREE.Box3().setFromObject(cover);
+        box.expandByScalar(0.9);
+        return box.containsPoint(nextPosition);
+      });
+      if (!blockedByCover) playerEntity.position.copy(nextPosition);
+      playerEntity.rotation.y = cameraYaw;
+    } else {
+      stamina = Math.min(100, stamina + 14 * dt);
     }
 
-    camera.position.lerp(
-      new THREE.Vector3(playerEntity.position.x, playerEntity.position.y + 11, playerEntity.position.z + 13),
-      0.12
-    );
-    camera.lookAt(playerEntity.position.x, playerEntity.position.y + 1, playerEntity.position.z);
+    const target = playerEntity.position.clone();
+    target.y += isCrouched ? 0.9 : 1.2;
+    let desired;
+    if (aimMode) {
+      const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
+      desired = target.clone().add(forward.multiplyScalar(-2.2));
+      desired.y += 0.55;
+      camera.fov = THREE.MathUtils.lerp(camera.fov, currentWeapon === "sniper" ? 18 : 32, 0.12);
+    } else {
+      const shoulderDistance = 8;
+      const heightOffset = 3.2 + cameraPitch * 3;
+      desired = new THREE.Vector3(
+        target.x + Math.sin(cameraYaw) * shoulderDistance,
+        target.y + heightOffset,
+        target.z + Math.cos(cameraYaw) * shoulderDistance
+      );
+      camera.fov = THREE.MathUtils.lerp(camera.fov, 55, 0.12);
+    }
+    camera.position.lerp(desired, aimMode ? 0.16 : 0.1);
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    document.getElementById("staminaFill").style.width = stamina + "%";
+    document.getElementById("coverHint").classList.toggle("active", isCrouched);
 
     if (fireCooldown > 0) fireCooldown -= dt;
     if (isFiring && fireCooldown <= 0) {
       firePlayerWeapon();
+    }
+    if (focusTimer > 0) {
+      focusTimer -= dt;
+      if (focusTimer <= 0) {
+        focusActive = false;
+        document.getElementById("focusBtn").textContent = "⏱️ FOCUS";
+      }
     }
 
     for (let i = projectileMeshes.length - 1; i >= 0; i--) {
@@ -1230,19 +1709,27 @@ function animate() {
       b.userData.life -= dt;
       let hit = false;
 
+      for (const barrel of barrelMeshes) {
+        if (b.position.distanceTo(barrel.position) < 1.1) {
+          explodeBarrel(barrel);
+          hit = true;
+          break;
+        }
+      }
+
       for (let j = enemyMeshes.length - 1; j >= 0; j--) {
         const e = enemyMeshes[j];
         if (b.position.distanceTo(e.position) < 1.6) {
-          e.userData.hp -= b.userData.dmg;
-          spawnExplosion(b.position, 0xffaa00);
-          hit = true;
-          if (e.userData.hp <= 0) {
-            spawnExplosion(e.position, 0xff4400);
-            scene.remove(e);
-            enemyMeshes.splice(j, 1);
-            saveData.challengeKills = Math.min(saveData.challengeTarget, saveData.challengeKills + 1);
-            updateCombatHud();
+          if (b.userData.weapon === "rpg" || b.userData.missile) {
+            spawnExplosion3D(b.position, 0xff5500);
+            enemyMeshes.slice().forEach(enemy => {
+              if (enemy.position.distanceTo(b.position) < 7) damageEnemy(enemy, b.userData.dmg || 180);
+            });
+          } else {
+            damageEnemy(e, b.userData.dmg);
+            spawnExplosion3D(b.position, 0xffaa00);
           }
+          hit = true;
           break;
         }
       }
@@ -1258,13 +1745,59 @@ function animate() {
       const toPlayer = new THREE.Vector3().subVectors(playerEntity.position, e.position);
       const dist = toPlayer.length();
       toPlayer.y = 0;
+      e.userData.coverTimer -= dt;
+      e.userData.patrolTimer -= dt;
+      if (e.userData.coverTimer <= 0) {
+        e.userData.inCover = !e.userData.inCover;
+        e.userData.coverTimer = 2.5 + Math.random() * 4;
+      }
 
-      if (dist > 1.8) {
-        toPlayer.normalize();
-        e.position.addScaledVector(toPlayer, e.userData.speed * dt);
+      if (e.userData.inCover && dist < 26) {
+        e.scale.y = THREE.MathUtils.lerp(e.scale.y, 0.72, 0.12);
         e.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+        e.userData.shootTimer -= dt;
+        if (e.userData.shootTimer <= 0) {
+          e.userData.shootTimer = 1 + Math.random() * 1.25;
+          enemyShoot(e);
+        }
+      } else if (dist > 16) {
+        e.scale.y = THREE.MathUtils.lerp(e.scale.y, 1, 0.12);
+        e.userData.patrolTimer -= dt;
+        if (e.userData.patrolTimer <= 0) {
+          e.userData.patrolAngle += (Math.random() - 0.5) * Math.PI;
+          e.userData.patrolTimer = 2 + Math.random() * 3;
+        }
+        let advance = toPlayer.clone();
+        if (dist > 34) {
+          const patrol = new THREE.Vector3(Math.cos(e.userData.patrolAngle), 0, Math.sin(e.userData.patrolAngle));
+          advance.add(patrol.multiplyScalar(0.35)).normalize();
+        } else {
+          advance.normalize();
+        }
+        e.position.addScaledVector(advance, e.userData.speed * dt);
+        e.rotation.y = Math.atan2(advance.x, advance.z);
       } else {
-        currentHp -= 12 * dt;
+        e.scale.y = THREE.MathUtils.lerp(e.scale.y, 1, 0.12);
+        e.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+        e.userData.shootTimer -= dt;
+        if (e.userData.shootTimer <= 0) {
+          e.userData.shootTimer = 0.8 + Math.random() * 1.1;
+          enemyShoot(e);
+        }
+      }
+
+      /* Late-stage enemies press the sector gate if the player disengages. */
+      if (missionType === "vehicle" && wave >= 2 && dist > 38 && baseGate) {
+        const toGate = baseGate.position.clone().sub(e.position);
+        toGate.y = 0;
+        if (toGate.length() > 5) {
+          toGate.normalize();
+          e.position.addScaledVector(toGate, e.userData.speed * 0.35 * dt);
+        }
+      }
+
+      if (dist < 2.2 && !e.userData.inCover) {
+        currentHp -= 14 * dt;
         updateCombatHud();
         if (currentHp <= 0) {
           finishMission(false);
@@ -1273,7 +1806,18 @@ function animate() {
       }
     }
 
-    if (enemyMeshes.length === 0 && gameState === "combat") {
+    if (bulletCam) {
+      bulletCam.time -= dt;
+      const look = bulletCam.target.clone();
+      camera.position.lerp(look.clone().add(new THREE.Vector3(5, 3, 7)), 0.08);
+      camera.lookAt(look);
+      if (bulletCam.time <= 0) {
+        bulletCam = null;
+        document.getElementById("bulletCamVignette").classList.remove("active");
+      }
+    }
+
+    if (enemyMeshes.length === 0 && gameState === "combat" && !bulletCam) {
       if (wave < 3) {
         wave++;
         spawnWaveEnemies();
@@ -1304,12 +1848,21 @@ function setupControls() {
   window.addEventListener("keydown", (e) => {
     keys[e.code] = true;
     updateKeyMove();
-    if (e.code === "Space") isFiring = true;
+    if (e.code === "Space") {
+      if (currentWeapon === "sniper" || currentWeapon === "rpg") setFiring(true);
+      else isFiring = true;
+    }
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") isSprinting = true;
+    if (e.code === "KeyC") toggleCrouch();
+    if (e.code === "KeyR") reloadWeapon();
+    if (e.code === "KeyQ") cycleWeapon();
+    if (e.code === "KeyF") toggleAim();
   });
   window.addEventListener("keyup", (e) => {
     keys[e.code] = false;
     updateKeyMove();
     if (e.code === "Space") isFiring = false;
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") isSprinting = false;
   });
 
   function updateKeyMove() {
@@ -1345,14 +1898,59 @@ function setupControls() {
       moveVec = { x: 0, z: 0 };
     });
   }
+
+  const canvas = document.getElementById("gameCanvas");
+  let lookDrag = null;
+  canvas.addEventListener("contextmenu", e => e.preventDefault());
+  canvas.addEventListener("mousedown", e => {
+    if (e.button === 2 || e.button === 0) lookDrag = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener("mouseup", () => { lookDrag = null; });
+  window.addEventListener("mousemove", e => {
+    if (!lookDrag || gameState !== "combat") return;
+    const dx = e.clientX - lookDrag.x;
+    const dy = e.clientY - lookDrag.y;
+    cameraYaw -= dx * 0.004;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.003, 0.08, 1.1);
+    lookDrag = { x: e.clientX, y: e.clientY };
+  });
+
+  let touchLook = null;
+  canvas.addEventListener("touchstart", e => {
+    const touch = e.changedTouches[0];
+    if (touch.clientX > window.innerWidth * 0.38 && gameState === "combat") {
+      touchLook = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+    }
+  }, { passive: true });
+  canvas.addEventListener("touchmove", e => {
+    if (!touchLook) return;
+    for (const touch of e.changedTouches) {
+      if (touch.identifier !== touchLook.id) continue;
+      const dx = touch.clientX - touchLook.x;
+      const dy = touch.clientY - touchLook.y;
+      cameraYaw -= dx * 0.006;
+      cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.004, 0.08, 1.1);
+      touchLook = { x: touch.clientX, y: touch.clientY, id: touch.identifier };
+    }
+  }, { passive: true });
+  canvas.addEventListener("touchend", () => { touchLook = null; }, { passive: true });
 }
 
 function setSprint(state) {
   isSprinting = state;
 }
 
+function toggleSprint() {
+  setSprint(!isSprinting);
+  document.getElementById("sprintBtn").classList.toggle("active", isSprinting);
+  document.getElementById("sprintBtn").textContent = isSprinting ? "⚡ RUN ON" : "⚡ RUN";
+}
+
 function setFiring(state) {
   isFiring = state;
+  if ((currentWeapon === "sniper" || currentWeapon === "rpg") && state) {
+    isFiring = false;
+  }
   if (state && fireCooldown <= 0 && gameState === "combat") {
     firePlayerWeapon();
   }
