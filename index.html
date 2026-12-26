@@ -226,7 +226,8 @@ body, html {
 }
 .btn-abort { background: #c1121f; color: #fff; border: none; padding: 4px 9px; border-radius: 4px; font-weight: 800; cursor: pointer; }
 
-.player-health-wrap { position: absolute; top: 40px; left: 12px; width: 170px; }
+.top-left-status-stack { position: absolute; top: 12px; left: 12px; width: 170px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.player-health-wrap { position: relative; width: 170px; }
 .hp-label { font-size: 11px; font-weight: 800; margin-bottom: 3px; }
 .hp-bar-outer { height: 9px; background: rgba(0, 0, 0, 0.7); border: 1px solid #fff; border-radius: 4px; }
 .hp-bar-inner { height: 100%; width: 100%; background: #52b788; transition: width 0.15s; }
@@ -320,11 +321,11 @@ body, html {
   .unit-header h2 { font-size: 12px; }
 }</style>
 
-.stamina-wrap { position:absolute; left:12px; top:70px; width:170px; pointer-events:none; }
+.stamina-wrap { position:relative; width:170px; pointer-events:none; }
 .stamina-label { font-size:10px; font-weight:900; color:#dbeafe; }
 .stamina-bar { height:7px; border:1px solid rgba(255,255,255,.7); background:rgba(0,0,0,.65); border-radius:4px; margin-top:3px; }
 .stamina-fill { height:100%; width:100%; background:#38bdf8; transition:width .08s; }
-.weapon-strip { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); display:flex; align-items:center; gap:8px; pointer-events:auto; }
+.weapon-strip { position:relative; width:170px; display:flex; align-items:center; gap:8px; pointer-events:auto; }
 .weapon-chip { background:rgba(10,16,24,.92); border:1px solid #526174; border-radius:6px; padding:6px 9px; min-width:92px; text-align:center; }
 .weapon-chip strong { display:block; color:#f5b800; font-size:11px; }
 .weapon-chip span { font-size:10px; color:#dbe4ef; }
@@ -335,7 +336,7 @@ body, html {
 .ctrl-btn.switch-btn { border-color:#86efac; }
 .ctrl-btn.crouch-btn { width:54px; height:54px; font-size:8px; }
 .ctrl-btn.fire-btn { width:82px; height:82px; order:2; }
-.gadget-row { position:absolute; right:20px; bottom:190px; display:flex; gap:8px; pointer-events:auto; }
+.gadget-row { position:absolute; right:20px; bottom:190px; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
 .gadget-btn { width:62px; height:44px; border:1px solid #94a3b8; border-radius:7px; background:rgba(15,23,42,.9); color:#fff; font-size:9px; font-weight:900; }
 .scope-hud { position:fixed; inset:54px 0 0 0; z-index:18; pointer-events:none; display:none; }
 .scope-hud.active { display:block; }
@@ -392,9 +393,7 @@ body, html {
   .sector-panel { width:180px; }
   .combat-buttons { width:190px; right:10px; bottom:12px; }
   .joystick-zone { bottom:12px; left:10px; width:94px; height:94px; }
-  .weapon-strip { bottom:118px; }
   .gadget-row { right:10px; bottom:132px; }
-  .stamina-wrap { top:58px; }
 }</style>
 </head>
 <body>
@@ -528,23 +527,24 @@ body, html {
       <button class="btn-abort" onclick="exitToLobby()">✖ LOBBY</button>
     </div>
 
-    <div class="player-health-wrap">
-      <div class="hp-label">HP: <span id="hudHpText">100</span>%</div>
-      <div class="hp-bar-outer"><div id="hudHpBar" class="hp-bar-inner"></div></div>
-    </div>
-    <div class="stamina-wrap">
-      <div class="stamina-label">SPRINT STAMINA</div>
-      <div class="stamina-bar"><div id="staminaFill" class="stamina-fill"></div></div>
+    <div class="top-left-status-stack">
+      <div class="player-health-wrap">
+        <div class="hp-label">HP: <span id="hudHpText">100</span>%</div>
+        <div class="hp-bar-outer"><div id="hudHpBar" class="hp-bar-inner"></div></div>
+      </div>
+      <div class="stamina-wrap">
+        <div class="stamina-label">SPRINT STAMINA</div>
+        <div class="stamina-bar"><div id="staminaFill" class="stamina-fill"></div></div>
+      </div>
+      <div class="weapon-strip">
+        <div class="weapon-chip"><strong id="weaponName">ASSAULT RIFLE</strong><span id="weaponAmmo">30 / 120</span></div>
+      </div>
     </div>
     <div id="coverHint" class="cover-hint">COVER ACTIVE — C to stand</div>
     <div id="crosshair" class="crosshair"></div>
 
     <div id="joystickZone" class="joystick-zone">
       <div id="joystickKnob" class="joystick-knob"></div>
-    </div>
-
-    <div class="weapon-strip">
-      <div class="weapon-chip"><strong id="weaponName">ASSAULT RIFLE</strong><span id="weaponAmmo">30 / 120</span></div>
     </div>
 
     <div class="gadget-row">
@@ -565,7 +565,7 @@ body, html {
   <div id="scopeHud" class="scope-hud">
     <div class="scope-ring"></div>
     <div class="scope-controls">
-      <input id="zoomSlider" type="range" min="3" max="12" value="6" step="1" oninput="setScopeZoom(this.value)" />
+      <input id="zoomSlider" type="range" min="1" max="12" value="6" step="1" oninput="setScopeZoom(this.value)" />
       <button id="nightVisionBtn" class="night-btn" onclick="toggleNightVision()">NIGHT VISION: OFF</button>
     </div>
   </div>
@@ -640,6 +640,97 @@ let projectileMeshes = [];
 let particleMeshes = [];
 let terrainGroup = null;
 let gameState = 'lobby';
+
+function createProceduralSoldier(material) {
+  const soldier = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.05, 0.42), material);
+  torso.position.y = 1.12;
+  soldier.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), material);
+  head.position.y = 1.82;
+  soldier.add(head);
+
+  function limb(name, width, height, x, y) {
+    const pivot = new THREE.Group();
+    pivot.name = name;
+    pivot.position.set(x, y, 0);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(width, width, height, 8), material);
+    mesh.position.y = -height * 0.5;
+    pivot.add(mesh);
+    soldier.add(pivot);
+    return pivot;
+  }
+
+  limb("leftLeg", 0.12, 0.62, -0.23, 0.72);
+  limb("rightLeg", 0.12, 0.62, 0.23, 0.72);
+  limb("leftArm", 0.1, 0.55, -0.48, 1.45);
+  limb("rightArm", 0.1, 0.55, 0.48, 1.45);
+
+  const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.15), MATS.steel);
+  rifle.position.set(0.28, 1.32, 0.42);
+  rifle.rotation.x = -0.12;
+  rifle.name = "rifle";
+  soldier.add(rifle);
+  soldier.userData.walkPhase = 0;
+  return soldier;
+}
+
+function setupSoldierMixer(root, gltf) {
+  if (!gltf || !gltf.animations || gltf.animations.length === 0) return null;
+  const mixer = new THREE.AnimationMixer(root);
+  root.userData.soldierAnimations = gltf.animations;
+  root.userData.soldierMixer = mixer;
+  root.userData.soldierAction = null;
+  const preferred = gltf.animations.find(c => /idle|stand/i.test(c.name)) || gltf.animations[0];
+  root.userData.soldierAction = mixer.clipAction(preferred);
+  root.userData.soldierAction.play();
+  return mixer;
+}
+
+function updateSoldierAnimation(root, moving, sprinting, aiming, dt) {
+  if (!root) return;
+  if (root.userData.soldierMixer) {
+    const animations = root.userData.soldierAnimations || [];
+    const desiredPattern = sprinting ? /sprint|run/i : moving ? /walk|run/i : aiming ? /aim|idle|stand/i : /idle|stand/i;
+    const desiredClip = animations.find(c => desiredPattern.test(c.name)) || animations[0];
+    if (desiredClip) {
+      const desiredAction = root.userData.soldierMixer.clipAction(desiredClip);
+      if (root.userData.soldierAction !== desiredAction) {
+        if (root.userData.soldierAction) root.userData.soldierAction.fadeOut(0.15);
+        desiredAction.reset().fadeIn(0.15).play();
+        root.userData.soldierAction = desiredAction;
+      }
+    }
+    root.userData.soldierMixer.update(dt);
+  }
+
+  const phase = (root.userData.walkPhase || 0) + dt * (moving ? (sprinting ? 10 : 6.5) : 1.8);
+  root.userData.walkPhase = phase;
+  const swing = moving ? Math.sin(phase) * (sprinting ? 0.75 : 0.48) : 0;
+
+  const leftLeg = root.getObjectByName("leftLeg");
+  const rightLeg = root.getObjectByName("rightLeg");
+  const leftArm = root.getObjectByName("leftArm");
+  const rightArm = root.getObjectByName("rightArm");
+  const torso = root.children.find(child => child.isMesh && child.geometry && child.geometry.type === "BoxGeometry");
+  if (leftLeg) leftLeg.rotation.x = THREE.MathUtils.lerp(leftLeg.rotation.x, swing, 0.18);
+  if (rightLeg) rightLeg.rotation.x = THREE.MathUtils.lerp(rightLeg.rotation.x, -swing, 0.18);
+  if (leftArm) leftArm.rotation.x = THREE.MathUtils.lerp(leftArm.rotation.x, aiming ? -0.8 : -swing * 0.55, 0.18);
+  if (rightArm) rightArm.rotation.x = THREE.MathUtils.lerp(rightArm.rotation.x, aiming ? -1.1 : swing * 0.55, 0.18);
+  if (torso) torso.position.y = THREE.MathUtils.lerp(torso.position.y, 1.12 + (moving ? Math.abs(Math.sin(phase)) * 0.04 : 0), 0.18);
+
+  if (!root.userData.soldierMixer) {
+    root.traverse(child => {
+      if (!child.isBone) return;
+      const name = (child.name || "").toLowerCase();
+      if (/left.*(leg|thigh)/.test(name)) child.rotation.x = swing;
+      if (/right.*(leg|thigh)/.test(name)) child.rotation.x = -swing;
+      if (/left.*(arm|upper)/.test(name)) child.rotation.x = aiming ? -0.8 : -swing * 0.55;
+      if (/right.*(arm|upper)/.test(name)) child.rotation.x = aiming ? -1.1 : swing * 0.55;
+    });
+  }
+}
    
 function createProceduralTexture(baseColor, accentColor, isGold = false) {
   const c = document.createElement('canvas');
@@ -786,8 +877,8 @@ function buildEnvironment(zoneNum) {
       const g = new THREE.Group();
 
       if (type === 'rifle') {
-        const placeholder = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.8), MATS.camo);
-        placeholder.position.y = 0.8;
+        const placeholder = createProceduralSoldier(MATS.camo);
+        placeholder.name = "soldierFallback";
         g.add(placeholder);
 
                 if (THREE.GLTFLoader) {
@@ -809,6 +900,8 @@ function buildEnvironment(zoneNum) {
                 child.receiveShadow = true;
               }
             });
+            setupSoldierMixer(model, gltf);
+            g.userData.soldierModel = model;
             g.add(model);
           }, undefined, (err) => {
             alert('GLB Load Error: ' + (err.message || err));
@@ -1204,7 +1297,7 @@ function renderShopCards() {
       <div class="pack-ads-req">Ads Watched: ${watched} / ${pack.adsRequired}</div>
       <div class="ad-progress-bar"><div class="ad-progress-fill" style="width:${pct}%"></div></div>
       <button class="btn-watch-ad ${isComplete ? 'ready-claim' : ''}" id="btn_${pack.id}" onclick="handleAdPackClick('${pack.id}')">
-        ${isComplete ? `✅ CLAIM \${pack.amount}` : `🎬 WATCH AD (watched/{pack.adsRequired})`}
+        ${isComplete ? `✅ CLAIM ${pack.amount}` : `🎬 WATCH AD (${watched}/${pack.adsRequired})`}
       </button>
     `;
     grid.appendChild(card);
@@ -1227,10 +1320,11 @@ function handleAdPackClick(packId) {
 
   if (adCooldownPackId) return;
   adCooldownPackId = packId;
-  window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
+  const adConfigured = !/YOUR[_-]?MONETAG|MONETAG.*PLACEHOLDER|PLACEHOLDER/i.test(MONETAG_SMARTLINK);
+  if (adConfigured) window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
 
   const btn = document.getElementById(`btn_${packId}`);
-  let secondsLeft = 8;
+  let secondsLeft = adConfigured ? 8 : 2;
   btn.disabled = true;
   btn.textContent = `⏳ VERIFYING AD (${secondsLeft}s)...`;
 
@@ -1269,6 +1363,7 @@ function startMission() {
   stamina = 100;
   isCrouched = false;
   aimMode = false;
+  document.getElementById("scopeHud").classList.remove("active");
   currentWeapon = "rifle";
   weaponAmmo.rifle = 30;
   weaponAmmo.sniper = 5;
@@ -1289,12 +1384,18 @@ function cycleActiveVehicle() {
   const nextIdx = (order.indexOf(saveData.selectedUnit) + 1) % order.length;
   saveData.selectedUnit = order[nextIdx];
 
+  if (!playerEntity || !playerEntity.position) return;
   const pos = playerEntity.position.clone();
   const rot = playerEntity.rotation.y;
   scene.remove(playerEntity);
   playerEntity = buildUnitMesh(saveData.selectedUnit);
   playerEntity.position.copy(pos);
   playerEntity.rotation.y = rot;
+  if (aimMode) {
+    playerEntity.visible = false;
+  } else {
+    playerEntity.visible = true;
+  }
   scene.add(playerEntity);
 }
 
@@ -1304,8 +1405,8 @@ function spawnWaveEnemies() {
 
   for (let i = 0; i < count; i++) {
     const eMesh = new THREE.Group();
-    const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.7, 0.8), MATS.enemy);
-    placeholder.position.y = 0.85;
+    const placeholder = createProceduralSoldier(MATS.enemy);
+    placeholder.name = "soldierFallback";
     eMesh.add(placeholder);
     const angle = (Math.PI * 2 * i) / count;
     const radius = 26 + Math.random() * 18;
@@ -1337,6 +1438,8 @@ function spawnWaveEnemies() {
         model.traverse(child => {
           if (child.isMesh) { child.castShadow = !isMobile; child.receiveShadow = !isMobile; }
         });
+        setupSoldierMixer(model, gltf);
+        eMesh.userData.soldierModel = model;
         eMesh.remove(placeholder);
         eMesh.add(model);
       });
@@ -1387,10 +1490,11 @@ function spawnExplosiveBarrels() {
 }
 
 function explodeBarrel(barrel) {
-  if (!barrel || barrel.userData.exploded) return;
+  if (!barrel || !barrel.position || !barrel.userData || barrel.userData.exploded) return;
   barrel.userData.exploded = true;
   spawnExplosion3D(barrel.position, 0xff3b00);
   enemyMeshes.forEach(enemy => {
+    if (!enemy || !enemy.position) return;
     if (enemy.position.distanceTo(barrel.position) < 8) {
       damageEnemy(enemy, 100 + saveData.zone * 20);
     }
@@ -1400,6 +1504,7 @@ function explodeBarrel(barrel) {
 }
 
 function damageEnemy(enemy, damage) {
+  if (!enemy || !enemy.position || !enemy.userData) return;
   enemy.userData.hp -= damage;
   updateEnemyHealthBar(enemy);
   if (enemy.userData.hp <= 0) {
@@ -1449,6 +1554,7 @@ function cycleWeapon() {
   currentWeapon = order[(order.indexOf(currentWeapon) + 1) % order.length];
   aimMode = false;
   document.getElementById("scopeHud").classList.remove("active");
+  if (playerEntity) playerEntity.visible = true;
   updateWeaponHud();
 }
 
@@ -1478,11 +1584,15 @@ function reloadWeapon() {
 function toggleAim() {
   aimMode = !aimMode;
   document.getElementById("scopeHud").classList.toggle("active", aimMode);
+  if (playerEntity) playerEntity.visible = !aimMode;
 }
 
 function setScopeZoom(value) {
   const opticsBonus = (saveData.modules && saveData.modules.optics) ? saveData.modules.optics : 0;
-  if (camera) camera.fov = Math.max(8, Number(value) * 3 - opticsBonus * 1.5);
+  if (camera) {
+    const zoom = THREE.MathUtils.clamp(Number(value) || 1, 1, 12);
+    camera.fov = THREE.MathUtils.clamp(55 - ((zoom - 1) / 11) * 47 - opticsBonus * 1.5, 8, 55);
+  }
   if (camera) camera.updateProjectionMatrix();
 }
 
@@ -1505,7 +1615,7 @@ function toggleFocus() {
 }
 
 function fireTacticalMissile() {
-  if (!missileReady || !playerEntity) return;
+  if (!missileReady || !playerEntity || !playerEntity.position) return;
   missileReady = false;
   const missile = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.16, 1.2, 8),
@@ -1530,6 +1640,7 @@ function updateWeaponHud() {
 }
 
 function enemyShoot(enemy) {
+  if (!enemy || !enemy.position || !playerEntity || !playerEntity.position) return;
   const start = enemy.position.clone();
   start.y += 1.25;
   const muzzle = new THREE.Mesh(
@@ -1560,7 +1671,7 @@ function enemyShoot(enemy) {
 }
 
 function triggerBulletCam(finalPosition) {
-  if (bulletCam) return;
+  if (bulletCam || !finalPosition) return;
   bulletCam = { target: finalPosition, time: 3 };
   document.getElementById("bulletCamVignette").classList.add("active");
   isFiring = false;
@@ -1582,11 +1693,16 @@ function clearCombatEntities() {
   enemyMeshes = [];
   projectileMeshes = [];
   barrelMeshes = [];
+  bulletCam = null;
+  document.getElementById("bulletCamVignette").classList.remove("active");
 }
 
 function finishMission(won) {
-  gameState = "lobby";
+  gameState = won ? "victory" : "retreat";
   isFiring = false;
+  aimMode = false;
+  if (playerEntity) playerEntity.visible = true;
+  document.getElementById("scopeHud").classList.remove("active");
   clearCombatEntities();
 
   if (won) {
@@ -1610,11 +1726,26 @@ function finishMission(won) {
 }
 
 function claimDoubleReward() {
-  window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
-  saveData.cash += lastEarnedCash;
-  saveData.gold += lastEarnedGold;
-  saveGame();
-  nextZoneAfterWin();
+  const adConfigured = !/YOUR[_-]?MONETAG|MONETAG.*PLACEHOLDER|PLACEHOLDER/i.test(MONETAG_SMARTLINK);
+  if (adConfigured) window.open(MONETAG_SMARTLINK, "_blank", "noopener,noreferrer");
+
+  const button = document.querySelector("#resultModal .btn-shop");
+  const rewardDelay = adConfigured ? 8000 : 2000;
+  if (button) {
+    button.disabled = true;
+    button.textContent = `⏳ VERIFYING AD (${rewardDelay / 1000}s)...`;
+  }
+
+  setTimeout(() => {
+    saveData.cash += lastEarnedCash;
+    saveData.gold += lastEarnedGold;
+    saveGame();
+    if (button) {
+      button.disabled = false;
+      button.textContent = "🎬 WATCH AD FOR 2X COINS";
+    }
+    nextZoneAfterWin();
+  }, rewardDelay);
 }
 
 function nextZoneAfterWin() {
@@ -1627,7 +1758,11 @@ function exitToLobby() {
   document.getElementById("lobbyScreen").classList.remove("hidden");
   document.getElementById("combatHud").classList.add("hidden");
   isFiring = false;
+  aimMode = false;
+  if (playerEntity) playerEntity.visible = true;
+  document.getElementById("scopeHud").classList.remove("active");
   moveVec = { x: 0, z: 0 };
+  clearCombatEntities();
 }
 const clock = new THREE.Clock();
 
@@ -1643,8 +1778,9 @@ function animate() {
 
   if (gameState === "combat" && playerEntity) {
     const stats = getScaledStats(saveData.selectedUnit);
+    const playerMoving = moveVec.x !== 0 || moveVec.z !== 0;
 
-    if (moveVec.x !== 0 || moveVec.z !== 0) {
+    if (playerMoving) {
       const canSprint = isSprinting && stamina > 0 && !isCrouched;
       if (canSprint) stamina = Math.max(0, stamina - 24 * dt);
       else stamina = Math.min(100, stamina + 14 * dt);
@@ -1667,14 +1803,21 @@ function animate() {
       stamina = Math.min(100, stamina + 14 * dt);
     }
 
+    const playerAnimationRoot = playerEntity.userData.soldierModel ||
+      playerEntity.getObjectByName("soldierFallback") ||
+      playerEntity;
+    updateSoldierAnimation(playerAnimationRoot, playerMoving, isSprinting, aimMode, dt);
+
     const target = playerEntity.position.clone();
     target.y += isCrouched ? 0.9 : 1.2;
     let desired;
     if (aimMode) {
       const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
-      desired = target.clone().add(forward.multiplyScalar(-2.2));
-      desired.y += 0.55;
-      camera.fov = THREE.MathUtils.lerp(camera.fov, currentWeapon === "sniper" ? 18 : 32, 0.12);
+      desired = target.clone().add(forward.multiplyScalar(-0.15));
+      desired.y += isCrouched ? 0.25 : 0.45;
+      const zoom = Number(document.getElementById("zoomSlider").value) || 6;
+      const opticsBonus = (saveData.modules && saveData.modules.optics) ? saveData.modules.optics : 0;
+      camera.fov = THREE.MathUtils.clamp(55 - ((zoom - 1) / 11) * 47 - opticsBonus * 1.5, 8, 55);
     } else {
       const shoulderDistance = 8;
       const heightOffset = 3.2 + cameraPitch * 3;
@@ -1705,11 +1848,16 @@ function animate() {
 
     for (let i = projectileMeshes.length - 1; i >= 0; i--) {
       const b = projectileMeshes[i];
+      if (!b || !b.position || !b.userData) {
+        projectileMeshes.splice(i, 1);
+        continue;
+      }
       b.position.addScaledVector(b.userData.vel, dt);
       b.userData.life -= dt;
       let hit = false;
 
       for (const barrel of barrelMeshes) {
+        if (!barrel || !barrel.position) continue;
         if (b.position.distanceTo(barrel.position) < 1.1) {
           explodeBarrel(barrel);
           hit = true;
@@ -1719,10 +1867,12 @@ function animate() {
 
       for (let j = enemyMeshes.length - 1; j >= 0; j--) {
         const e = enemyMeshes[j];
+        if (!e || !e.position) continue;
         if (b.position.distanceTo(e.position) < 1.6) {
           if (b.userData.weapon === "rpg" || b.userData.missile) {
             spawnExplosion3D(b.position, 0xff5500);
             enemyMeshes.slice().forEach(enemy => {
+              if (!enemy || !enemy.position) return;
               if (enemy.position.distanceTo(b.position) < 7) damageEnemy(enemy, b.userData.dmg || 180);
             });
           } else {
@@ -1742,9 +1892,19 @@ function animate() {
 
     for (let i = enemyMeshes.length - 1; i >= 0; i--) {
       const e = enemyMeshes[i];
+      if (!e || !e.position) {
+        enemyMeshes.splice(i, 1);
+        continue;
+      }
+      if (!playerEntity || !playerEntity.position) break;
       const toPlayer = new THREE.Vector3().subVectors(playerEntity.position, e.position);
       const dist = toPlayer.length();
       toPlayer.y = 0;
+      const enemyMoving = dist > 16;
+      const enemyAnimationRoot = e.userData.soldierModel ||
+        e.getObjectByName("soldierFallback") ||
+        e;
+      updateSoldierAnimation(enemyAnimationRoot, enemyMoving, false, dist < 26, dt);
       e.userData.coverTimer -= dt;
       e.userData.patrolTimer -= dt;
       if (e.userData.coverTimer <= 0) {
@@ -1808,10 +1968,15 @@ function animate() {
 
     if (bulletCam) {
       bulletCam.time -= dt;
-      const look = bulletCam.target.clone();
-      camera.position.lerp(look.clone().add(new THREE.Vector3(5, 3, 7)), 0.08);
-      camera.lookAt(look);
-      if (bulletCam.time <= 0) {
+      if (!bulletCam.target || !bulletCam.target.clone) {
+        bulletCam = null;
+        document.getElementById("bulletCamVignette").classList.remove("active");
+      } else {
+        const look = bulletCam.target.clone();
+        camera.position.lerp(look.clone().add(new THREE.Vector3(5, 3, 7)), 0.08);
+        camera.lookAt(look);
+      }
+      if (bulletCam && bulletCam.time <= 0) {
         bulletCam = null;
         document.getElementById("bulletCamVignette").classList.remove("active");
       }
