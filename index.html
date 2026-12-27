@@ -258,17 +258,27 @@ function loadSoldier(){
 }
 function applySoldierModel(soldier,enemy){
  if(!soldierTemplate)return;
- if(soldier.scale.x<.9)soldier.scale.setScalar(1);
+ if(!enemy&&soldier.scale.x<.9)soldier.scale.setScalar(1);
  if(!soldier.userData.placeholderMeshes){
   soldier.userData.placeholderMeshes=[];
   soldier.traverse(v=>{
    if(v.isMesh&&v!==soldier.userData.targetRing&&v!==soldier.userData.targetHalo)soldier.userData.placeholderMeshes.push(v);
   });
  }
- soldier.userData.placeholderMeshes.forEach(v=>v.visible=false);
+ if(enemy&&!THREE.SkeletonUtils){
+  soldier.userData.placeholderMeshes.forEach(v=>v.visible=true);
+  return;
+ }
  let root;
- if(THREE.SkeletonUtils)root=THREE.SkeletonUtils.clone(soldierTemplate);
- else root=soldierTemplate.clone(true);
+ try{
+  root=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(soldierTemplate):soldierTemplate.clone(true);
+ }catch(e){
+  root=null;
+ }
+ if(!root){
+  if(enemy)soldier.userData.placeholderMeshes.forEach(v=>v.visible=true);
+  return;
+ }
  root.traverse(v=>{
   if(v.isMesh){
    v.castShadow=v.receiveShadow=true;
@@ -287,8 +297,23 @@ function applySoldierModel(soldier,enemy){
    }
   }
  });
+ root.updateMatrixWorld(true);
+ const validBounds=new THREE.Box3().setFromObject(root);
+ const validSize=validBounds.getSize(new THREE.Vector3());
+ if(validSize.y<=.1){
+  disposeObject(root);
+  if(enemy)soldier.userData.placeholderMeshes.forEach(v=>v.visible=true);
+  return;
+ }
+ normalizeToHeight(root,1.8);
+ soldier.userData.placeholderMeshes.forEach(v=>v.visible=false);
+ if(soldier.userData.glbRoot){
+  soldier.remove(soldier.userData.glbRoot);
+  disposeObject(soldier.userData.glbRoot);
+ }
  root.name="soldier-glb";
  soldier.add(root);
+ soldier.userData.glbRoot=root;
  attachEquippedWeapon(soldier);
  soldier.userData.modelApplied=true;
 }
@@ -386,6 +411,21 @@ function normalizeToWidth(group,targetWidth){
  group.updateMatrixWorld(true);
  return group;
 }
+function normalizeHangarModel(group,maxDimension=2.5,bottomY=.1){
+ group.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(group);
+ const size=bounds.getSize(new THREE.Vector3());
+ const maxSize=Math.max(size.x,size.y,size.z);
+ if(maxSize>.001)group.scale.multiplyScalar(maxDimension/maxSize);
+ group.updateMatrixWorld(true);
+ const normalized=new THREE.Box3().setFromObject(group);
+ const center=normalized.getCenter(new THREE.Vector3());
+ group.position.x-=center.x;
+ group.position.z-=center.z;
+ group.position.y+=bottomY-normalized.min.y;
+ group.updateMatrixWorld(true);
+ return group;
+}
 function attachEquippedWeapon(soldier){
  if(!soldier)return;
  if(soldier.userData.weaponAnchor) {
@@ -445,7 +485,7 @@ function loadCategoryModel(){
   });
   while(modelTarget.children.length)modelTarget.remove(modelTarget.children[0]);
   modelTarget.add(root);
-  normalizeToWidth(modelTarget,2.4);
+  normalizeHangarModel(modelTarget,2.5,.1);
   modelTarget.userData.replaced=true;
  },undefined,()=>{if(displayModel===modelTarget)modelTarget.userData.replaced=true});
 }
@@ -530,8 +570,9 @@ function deploy(){
  if(soldierTemplate)applySoldierModel(player,false);
  scene.add(player);
  spawnWave();
- camera.position.set(player.position.x,2.6,player.position.z+5.2);
- camera.lookAt(player.position.clone().add(new THREE.Vector3(0,1.15,-10)));
+ const thirdPersonForward=getForward();
+ camera.position.copy(player.position).addScaledVector(thirdPersonForward,-5.5).add(new THREE.Vector3(0,2.8,0));
+ camera.lookAt(player.position.clone().addScaledVector(thirdPersonForward,28).add(new THREE.Vector3(0,1.15,0)));
  updateHud();
 }
 function enemyKind(i){const n=MISSIONS[missionIndex].enemy;if(n==="INFANTRY")return i%5===4?"ARMOR":"INFANTRY";if(n==="ASSAULT")return i%3===0?"ARMOR":"ASSAULT";if(n==="SNIPER")return i%4===0?"HEAVY":"SNIPER";return i%4===0?"BOSS":"ANTI-AIR"}
@@ -662,13 +703,13 @@ function loop(now){
   animateSoldier(player,len>.05,dt,sprint);
   const target=player.position.clone();target.y=1.15;
   if(aim){
-   const forward=getForward(),right=new THREE.Vector3(-forward.z,0,forward.x).normalize();
-   camera.position.lerp(player.position.clone().addScaledVector(right,.72).addScaledVector(forward,-.28).add(new THREE.Vector3(0,1.55,0)),.16);
+   const forward=getForward();
+   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.5).add(new THREE.Vector3(0,2.8,0)),.16);
    camera.lookAt(target.clone().addScaledVector(forward,28).add(new THREE.Vector3(0,pitch-.45,0)));
   }else{
    const forward=getForward();
-   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.2).add(new THREE.Vector3(0,2.6,0)),.1);
-   camera.lookAt(target);
+   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.5).add(new THREE.Vector3(0,2.8,0)),.1);
+   camera.lookAt(target.clone().addScaledVector(forward,28));
   }
   cooldown=Math.max(0,cooldown-dt);
   if(keys.Space)shoot();
