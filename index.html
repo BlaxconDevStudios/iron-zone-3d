@@ -117,11 +117,12 @@ const ARMORY={
 const $save={alloy:4200,credits:75,gold:750,equip:"rifle",levels:{},owned:["rifle","assault"]};
 try{Object.assign($save,JSON.parse(localStorage.getItem("ironZoneSave")||"{}"))}catch(e){}
 GEAR.forEach(g=>$save.levels[g.id]=$save.levels[g.id]||1);
-let scene,camera,renderer,arena,player,preview,displayModel,hangarPlatform,hangarSpot,hangarBack;
+let scene,camera,renderer,arena,player,preview,displayModel,hangarPlatform,hangarSpot,hangarBack,hangarHemisphere;
 let enemies=[],particles=[],tracers=[],deaths=[],game=false,missionIndex=-1,wave=1,hp=300,maxHp=300,ammo=30,mag=30,reserve=120,cooldown=0;
 let move={x:0,y:0},yaw=0,pitch=.45,aim=false,sprint=false,keys={},last=performance.now(),audioCtx=null,gameTime=0;
 let lastDamageTime=-Infinity;
 let soldierTemplate=null,weaponTemplates={},weaponLoads={},arsenalMode=false,selectedCategory="assault",selectedTier=0,inspect=false,drag=null;
+const HANGAR_MODEL_FILES={assault:"assault.glb",jeep:"jeep.glb"};
 const liveSoldiers=new Set();
 function mat(c,rough=.55,metal=.15){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
 function box(w,h,d,m,x=0,y=h/2,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
@@ -131,6 +132,7 @@ function clearArena(){
  if(arena){scene.remove(arena);disposeObject(arena);arena=null}
  if(hangarSpot){scene.remove(hangarSpot);scene.remove(hangarSpot.target);hangarSpot=null}
  if(hangarBack){scene.remove(hangarBack);hangarBack=null}
+ if(hangarHemisphere){scene.remove(hangarHemisphere);hangarHemisphere=null}
  hangarPlatform=null;
  enemies.forEach(e=>{scene.remove(e);disposeObject(e);liveSoldiers.delete(e)});enemies=[];
  particles.forEach(p=>scene.remove(p));particles=[];
@@ -290,8 +292,11 @@ function applySoldierModel(soldier,enemy){
      clone.visible=true;
      clone.side=THREE.DoubleSide;
      clone.depthWrite=true;
-     clone.color.multiply(new THREE.Color(enemy?0xd52a28:0x6f8b43));
-     if(clone.name&&/skin|face|head/i.test(clone.name))clone.color.multiply(new THREE.Color(enemy?0xc66a5a:0xb98d68));
+     if(enemy){
+      clone.color.multiply(new THREE.Color(0xd52a28));
+      clone.emissive=new THREE.Color(0x330000);
+      clone.emissiveIntensity=Math.max(clone.emissiveIntensity||0,.55);
+     }
      return clone;
     });
    }
@@ -332,7 +337,7 @@ function createEnemyIndicators(enemy){
 }
 function updateEnemyHp(enemy){
  if(!enemy.userData.hpCanvas)return;
- const canvas=enemy.userData.hpCanvas,ctx=canvas.getContext("2d"),max=enemy.userData.hpMax||75,hp=Math.max(0,enemy.userData.hp||0),ratio=hp/max;
+ const canvas=enemy.userData.hpCanvas,ctx=canvas.getContext("2d"),max=enemy.userData.hpMax||60,hp=Math.max(0,enemy.userData.hp||0),ratio=hp/max;
  ctx.clearRect(0,0,canvas.width,canvas.height);
  ctx.shadowColor="#ff2414";ctx.shadowBlur=16;
  ctx.fillStyle="rgba(70,0,0,.98)";ctx.fillRect(4,5,120,14);
@@ -382,7 +387,8 @@ function buildHangar(){
  for(const side of [-1,1]){const crane=box(.32,6,.32,mat(0x555f5d,.5,.55),side*11,0,-3);arena.add(crane);arena.add(box(3,.28,.28,mat(0x555f5d,.5,.55),side*9.5,5.8,-3))}
  for(const x of [-12,-10,10,12])for(const z of [-6,6])arena.add(box(1.3,1.1,1.3,mat(0x52624a,.75,.18),x,0,z));
  scene.add(arena);
- hangarSpot=new THREE.SpotLight(0xffe7b0,2.2,30,.45,.5,1);hangarSpot.position.set(0,12,7);hangarSpot.target.position.set(0,1,0);hangarSpot.castShadow=true;hangarSpot.shadow.mapSize.set(1024,1024); scene.add(hangarSpot);scene.add(hangarSpot.target);hangarBack=new THREE.DirectionalLight(0x86b9cc,1.1);hangarBack.position.set(-8,8,-8);scene.add(hangarBack);
+ hangarSpot=new THREE.SpotLight(0xffe7b0,2.8,30,.45,.5,1);hangarSpot.position.set(0,12,7);hangarSpot.target.position.set(0,1,0);hangarSpot.castShadow=true;hangarSpot.shadow.mapSize.set(1024,1024); scene.add(hangarSpot);scene.add(hangarSpot.target);hangarBack=new THREE.DirectionalLight(0xd8efff,2.2);hangarBack.position.set(-8,10,-8);scene.add(hangarBack);
+ hangarHemisphere=new THREE.HemisphereLight(0xe6f4ff,0x4a5147,2.4);hangarHemisphere.name="hangar-bright-hemisphere";scene.add(hangarHemisphere);
  camera.position.set(0,4.6,12);camera.fov=inspect?46:52;camera.updateProjectionMatrix();camera.lookAt(0,1.45,0);loadCategoryModel();
 }
 function normalizeModel(group,target=4.4){const b=new THREE.Box3().setFromObject(group),size=b.getSize(new THREE.Vector3()),scale=target/Math.max(size.x,size.y,size.z);group.scale.setScalar(scale);group.updateMatrixWorld(true);const c=new THREE.Box3().setFromObject(group),center=c.getCenter(new THREE.Vector3());group.position.sub(center);group.position.y-=c.min.y+center.y*0+0;return group}
@@ -469,8 +475,8 @@ function loadCategoryModel(){
  displayModel.add(makeFallbackModel(selectedCategory,selectedTier));
  normalizeModel(displayModel,selectedCategory==="ship"?7.2:4.4);
  scene.add(displayModel);
- const uploadedCategory=["rifle","assault","rpg","jeep"].includes(selectedCategory);
- if(uploadedCategory&&THREE.GLTFLoader)new THREE.GLTFLoader().load(`./${fileCategory}.glb`,gltf=>{
+ const uploadedFile=HANGAR_MODEL_FILES[selectedCategory];
+ if(uploadedFile&&THREE.GLTFLoader)new THREE.GLTFLoader().load(`./${uploadedFile}`,gltf=>{
   if(!arsenalMode||displayModel!==modelTarget||modelTarget.userData.replaced)return;
   const root=gltf.scene||gltf.scenes[0];
   root.traverse(v=>{
@@ -485,7 +491,7 @@ function loadCategoryModel(){
   });
   while(modelTarget.children.length)modelTarget.remove(modelTarget.children[0]);
   modelTarget.add(root);
-  normalizeHangarModel(modelTarget,2.5,.1);
+  normalizeHangarModel(modelTarget,2.6,.35);
   modelTarget.userData.replaced=true;
  },undefined,()=>{if(displayModel===modelTarget)modelTarget.userData.replaced=true});
 }
@@ -571,12 +577,12 @@ function deploy(){
  scene.add(player);
  spawnWave();
  const thirdPersonForward=getForward();
- camera.position.copy(player.position).addScaledVector(thirdPersonForward,-5.5).add(new THREE.Vector3(0,2.8,0));
+ camera.position.copy(player.position).addScaledVector(thirdPersonForward,-5.2).add(new THREE.Vector3(0,2.6,0));
  camera.lookAt(player.position.clone().addScaledVector(thirdPersonForward,28).add(new THREE.Vector3(0,1.15,0)));
  updateHud();
 }
 function enemyKind(i){const n=MISSIONS[missionIndex].enemy;if(n==="INFANTRY")return i%5===4?"ARMOR":"INFANTRY";if(n==="ASSAULT")return i%3===0?"ARMOR":"ASSAULT";if(n==="SNIPER")return i%4===0?"HEAVY":"SNIPER";return i%4===0?"BOSS":"ANTI-AIR"}
-function spawnWave(){const count=missionIndex===3?5+wave*2:5+wave*2+missionIndex;$("wave").textContent=wave+"/3";for(let i=0;i<count;i++){const kind=enemyKind(i),heavy=kind==="ARMOR"||kind==="HEAVY"||kind==="BOSS",e=makeSoldier(true,kind);if(heavy)e.scale.set(1.12,1.12,1.12);const a=i/count*Math.PI*2,r=26+(i%3)*5;e.position.set(Math.cos(a)*r,0,Math.sin(a)*r);e.userData.hpMax=75;e.userData.hp=75;e.userData.shot=1+Math.random()*1.5;e.userData.kind=kind;e.userData.dead=false;e.userData.deathTime=0;if(soldierTemplate)applySoldierModel(e,true);updateEnemyHp(e);scene.add(e);enemies.push(e)}}
+function spawnWave(){const count=missionIndex===3?5+wave*2:5+wave*2+missionIndex;$("wave").textContent=wave+"/3";for(let i=0;i<count;i++){const kind=enemyKind(i),heavy=kind==="ARMOR"||kind==="HEAVY"||kind==="BOSS",e=makeSoldier(true,kind);if(heavy)e.scale.set(1.12,1.12,1.12);const a=i/count*Math.PI*2,r=26+(i%3)*5;e.position.set(Math.cos(a)*r,0,Math.sin(a)*r);e.userData.hpMax=60;e.userData.hp=60;e.userData.shot=1+Math.random()*1.5;e.userData.kind=kind;e.userData.dead=false;e.userData.deathTime=0;if(soldierTemplate)applySoldierModel(e,true);updateEnemyHp(e);scene.add(e);enemies.push(e)}}
 function animateSoldier(soldier,moving,dt,run=false){
  if(!soldier||!soldier.userData||!soldier.userData.legs)return;
  const u=soldier.userData;
@@ -626,6 +632,19 @@ function shoot(){
  let nearest=60;
  for(const e of enemies){
   if(e.userData.dead)continue;
+  const bullet=new THREE.Vector3();
+  ray.ray.closestPointToPoint(e.position,bullet);
+  if(Math.hypot(bullet.x-e.position.x,bullet.z-e.position.z)<1.3){
+   const distance=ray.ray.origin.distanceTo(bullet);
+   if(distance<nearest){
+    nearest=distance;
+    hit=e;
+    to=bullet;
+   }
+  }
+ }
+ for(const e of enemies){
+  if(e.userData.dead||hit===e)continue;
   e.updateMatrixWorld(true);
   const hits=ray.intersectObject(e,true);
   if(hits.length&&hits[0].distance<nearest){nearest=hits[0].distance;hit=e;to=hits[0].point}
@@ -704,11 +723,11 @@ function loop(now){
   const target=player.position.clone();target.y=1.15;
   if(aim){
    const forward=getForward();
-   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.5).add(new THREE.Vector3(0,2.8,0)),.16);
+   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.2).add(new THREE.Vector3(0,2.6,0)),.16);
    camera.lookAt(target.clone().addScaledVector(forward,28).add(new THREE.Vector3(0,pitch-.45,0)));
   }else{
    const forward=getForward();
-   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.5).add(new THREE.Vector3(0,2.8,0)),.1);
+   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.2).add(new THREE.Vector3(0,2.6,0)),.1);
    camera.lookAt(target.clone().addScaledVector(forward,28));
   }
   cooldown=Math.max(0,cooldown-dt);
