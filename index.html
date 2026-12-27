@@ -121,7 +121,7 @@ let scene,camera,renderer,arena,player,preview,displayModel,hangarPlatform,hanga
 let enemies=[],particles=[],tracers=[],deaths=[],game=false,missionIndex=-1,wave=1,hp=300,maxHp=300,ammo=30,mag=30,reserve=120,cooldown=0;
 let move={x:0,y:0},yaw=0,pitch=.45,aim=false,sprint=false,keys={},last=performance.now(),audioCtx=null,gameTime=0;
 let lastDamageTime=-Infinity;
-let soldierTemplate=null,arsenalMode=false,selectedCategory="assault",selectedTier=0,inspect=false,drag=null;
+let soldierTemplate=null,weaponTemplates={},weaponLoads={},arsenalMode=false,selectedCategory="assault",selectedTier=0,inspect=false,drag=null;
 const liveSoldiers=new Set();
 function mat(c,rough=.55,metal=.15){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
 function box(w,h,d,m,x=0,y=h/2,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
@@ -232,10 +232,64 @@ function makeSoldier(enemy=false,kind="INFANTRY"){
  return g;
 }
 function loadSoldier(){
- // Soldier models are built procedurally; soldier.glb is intentionally not loaded.
- soldierTemplate=null;
+ if(soldierTemplate||!THREE.GLTFLoader)return;
+ new THREE.GLTFLoader().load("./soldier.glb",gltf=>{
+  const root=gltf.scene||gltf.scenes[0];
+  root.traverse(v=>{
+   if(v.isMesh){
+    v.castShadow=v.receiveShadow=true;
+    v.visible=true;
+    if(v.material){
+     const materials=Array.isArray(v.material)?v.material:[v.material];
+     materials.forEach(m=>{
+      m.visible=true;
+      m.side=THREE.DoubleSide;
+      m.transparent=m.transparent||false;
+      m.depthWrite=true;
+      if(m.opacity===undefined)m.opacity=1;
+     });
+    }
+   }
+  });
+  normalizeToHeight(root,1.8);
+  soldierTemplate=root;
+  liveSoldiers.forEach(soldier=>applySoldierModel(soldier,soldier.userData.enemy));
+ },undefined,()=>{soldierTemplate=null});
 }
 function applySoldierModel(soldier,enemy){
+ if(!soldierTemplate)return;
+ if(soldier.scale.x<.9)soldier.scale.setScalar(1);
+ if(!soldier.userData.placeholderMeshes){
+  soldier.userData.placeholderMeshes=[];
+  soldier.traverse(v=>{
+   if(v.isMesh&&v!==soldier.userData.targetRing&&v!==soldier.userData.targetHalo)soldier.userData.placeholderMeshes.push(v);
+  });
+ }
+ soldier.userData.placeholderMeshes.forEach(v=>v.visible=false);
+ let root;
+ if(THREE.SkeletonUtils)root=THREE.SkeletonUtils.clone(soldierTemplate);
+ else root=soldierTemplate.clone(true);
+ root.traverse(v=>{
+  if(v.isMesh){
+   v.castShadow=v.receiveShadow=true;
+   v.visible=true;
+   if(v.material){
+    const materials=Array.isArray(v.material)?v.material:[v.material];
+    v.material=materials.map(m=>{
+     const clone=m.clone();
+     clone.visible=true;
+     clone.side=THREE.DoubleSide;
+     clone.depthWrite=true;
+     clone.color.multiply(new THREE.Color(enemy?0xd52a28:0x6f8b43));
+     if(clone.name&&/skin|face|head/i.test(clone.name))clone.color.multiply(new THREE.Color(enemy?0xc66a5a:0xb98d68));
+     return clone;
+    });
+   }
+  }
+ });
+ root.name="soldier-glb";
+ soldier.add(root);
+ attachEquippedWeapon(soldier);
  soldier.userData.modelApplied=true;
 }
 function createEnemyIndicators(enemy){
@@ -307,6 +361,66 @@ function buildHangar(){
  camera.position.set(0,4.6,12);camera.fov=inspect?46:52;camera.updateProjectionMatrix();camera.lookAt(0,1.45,0);loadCategoryModel();
 }
 function normalizeModel(group,target=4.4){const b=new THREE.Box3().setFromObject(group),size=b.getSize(new THREE.Vector3()),scale=target/Math.max(size.x,size.y,size.z);group.scale.setScalar(scale);group.updateMatrixWorld(true);const c=new THREE.Box3().setFromObject(group),center=c.getCenter(new THREE.Vector3());group.position.sub(center);group.position.y-=c.min.y+center.y*0+0;return group}
+function normalizeToHeight(group,targetHeight){
+ group.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(group);
+ const size=bounds.getSize(new THREE.Vector3());
+ if(size.y>0)group.scale.multiplyScalar(targetHeight/size.y);
+ group.updateMatrixWorld(true);
+ const normalized=new THREE.Box3().setFromObject(group);
+ group.position.y-=normalized.min.y;
+ group.updateMatrixWorld(true);
+ return group;
+}
+function normalizeToWidth(group,targetWidth){
+ group.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(group);
+ const size=bounds.getSize(new THREE.Vector3());
+ if(size.x>0)group.scale.multiplyScalar(targetWidth/size.x);
+ group.updateMatrixWorld(true);
+ const normalized=new THREE.Box3().setFromObject(group);
+ const center=normalized.getCenter(new THREE.Vector3());
+ group.position.x-=center.x;
+ group.position.z-=center.z;
+ group.position.y-=normalized.min.y;
+ group.updateMatrixWorld(true);
+ return group;
+}
+function attachEquippedWeapon(soldier){
+ if(!soldier)return;
+ if(soldier.userData.weaponAnchor) {
+  while(soldier.userData.weaponAnchor.children.length)soldier.userData.weaponAnchor.remove(soldier.userData.weaponAnchor.children[0]);
+ }else{
+  const anchor=new THREE.Group();
+  anchor.name="right-hand-chest-weapon";
+  anchor.position.set(.48,1.34,.42);
+  soldier.add(anchor);
+  soldier.userData.weaponAnchor=anchor;
+ }
+ const weaponId=["rifle","assault","rpg"].includes($save.equip)?$save.equip:"rifle";
+ const template=weaponTemplates[weaponId];
+ if(template){
+  const weapon=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(template):template.clone(true);
+  weapon.scale.multiplyScalar(.75/weaponTemplateLength(template));
+  weapon.rotation.set(0,-Math.PI/2,0);
+  soldier.userData.weaponAnchor.add(weapon);
+ }else if(!weaponLoads[weaponId]){
+  weaponLoads[weaponId]=true;
+  new THREE.GLTFLoader().load(`./${weaponId}.glb`,gltf=>{
+   const root=gltf.scene||gltf.scenes[0];
+   root.traverse(v=>{if(v.isMesh){v.castShadow=v.receiveShadow=true;if(v.material){const ms=Array.isArray(v.material)?v.material:[v.material];v.material=ms.map(m=>{const c=m.clone();c.visible=true;c.side=THREE.DoubleSide;return c})}}});
+   normalizeToWidth(root,.75);
+   weaponTemplates[weaponId]=root;
+   liveSoldiers.forEach(s=>{if(s.userData.modelApplied)attachEquippedWeapon(s)});
+  },undefined,()=>{weaponLoads[weaponId]=false});
+ }
+}
+function weaponTemplateLength(template){
+ template.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(template);
+ const size=bounds.getSize(new THREE.Vector3());
+ return Math.max(size.x,size.y,size.z)||.75;
+}
 function loadCategoryModel(){
  if(!arsenalMode)return;if(displayModel){scene.remove(displayModel);disposeObject(displayModel);displayModel=null}
  displayModel=new THREE.Group();const fileCategory=selectedCategory==="antiair"?"anti-air":selectedCategory;
@@ -315,13 +429,23 @@ function loadCategoryModel(){
  displayModel.add(makeFallbackModel(selectedCategory,selectedTier));
  normalizeModel(displayModel,selectedCategory==="ship"?7.2:4.4);
  scene.add(displayModel);
- if(THREE.GLTFLoader)new THREE.GLTFLoader().load(`./models/${fileCategory}.glb`,gltf=>{
+ const uploadedCategory=["rifle","assault","rpg","jeep"].includes(selectedCategory);
+ if(uploadedCategory&&THREE.GLTFLoader)new THREE.GLTFLoader().load(`./${fileCategory}.glb`,gltf=>{
   if(!arsenalMode||displayModel!==modelTarget||modelTarget.userData.replaced)return;
   const root=gltf.scene||gltf.scenes[0];
-  root.traverse(v=>{if(v.isMesh){v.castShadow=v.receiveShadow=true;if(v.material){const ms=Array.isArray(v.material)?v.material:[v.material];v.material=ms.map(m=>{const n=m.clone();n.roughness=.38;n.metalness=.72;return n})}}});
+  root.traverse(v=>{
+   if(v.isMesh){
+    v.castShadow=v.receiveShadow=true;
+    v.visible=true;
+    if(v.material){
+     const ms=Array.isArray(v.material)?v.material:[v.material];
+     v.material=ms.map(m=>{const n=m.clone();n.visible=true;n.side=THREE.DoubleSide;n.roughness=.38;n.metalness=.72;n.depthWrite=true;return n});
+    }
+   }
+  });
   while(modelTarget.children.length)modelTarget.remove(modelTarget.children[0]);
   modelTarget.add(root);
-  normalizeModel(modelTarget,selectedCategory==="ship"?7.2:4.4);
+  normalizeToWidth(modelTarget,2.4);
   modelTarget.userData.replaced=true;
  },undefined,()=>{if(displayModel===modelTarget)modelTarget.userData.replaced=true});
 }
@@ -371,7 +495,7 @@ function setupControls(){
  const stats=$("statsPanel");stats.addEventListener("click",e=>{if(e.target.classList.contains("upgrade"))upgradeSelected();if(e.target.classList.contains("equip"))equipSelected()});
 }
 function upgradeSelected(){const lvl=$save.levels[selectedCategory]||1,cost=lvl*500;if(lvl>=24)return; if($save.alloy<cost){toast("Not enough alloy");return}$save.alloy-=cost;$save.levels[selectedCategory]=lvl+1;saveGame();updateSaveHud();renderStats();toast("Upgrade complete")}
-function equipSelected(){if(!$save.owned.includes(selectedCategory)){$save.owned.push(selectedCategory)}$save.equip=selectedCategory;saveGame();updateSaveHud();renderTierCards();renderStats();toast(ARMORY[selectedCategory][selectedTier][1]+" equipped")}
+function equipSelected(){if(!$save.owned.includes(selectedCategory)){$save.owned.push(selectedCategory)}$save.equip=selectedCategory;saveGame();updateSaveHud();renderTierCards();renderStats();liveSoldiers.forEach(s=>attachEquippedWeapon(s));toast(ARMORY[selectedCategory][selectedTier][1]+" equipped")}
 function deploy(){
  if(missionIndex<0)missionIndex=0;
  if(arsenalMode)closeArsenal();
@@ -403,6 +527,7 @@ function deploy(){
  player=makeSoldier(false,"INFANTRY");
  player.position.set(0,0,0);
  player.rotation.y=Math.PI;
+ if(soldierTemplate)applySoldierModel(player,false);
  scene.add(player);
  spawnWave();
  camera.position.set(player.position.x,2.6,player.position.z+5.2);
@@ -410,7 +535,7 @@ function deploy(){
  updateHud();
 }
 function enemyKind(i){const n=MISSIONS[missionIndex].enemy;if(n==="INFANTRY")return i%5===4?"ARMOR":"INFANTRY";if(n==="ASSAULT")return i%3===0?"ARMOR":"ASSAULT";if(n==="SNIPER")return i%4===0?"HEAVY":"SNIPER";return i%4===0?"BOSS":"ANTI-AIR"}
-function spawnWave(){const count=missionIndex===3?5+wave*2:5+wave*2+missionIndex;$("wave").textContent=wave+"/3";for(let i=0;i<count;i++){const kind=enemyKind(i),heavy=kind==="ARMOR"||kind==="HEAVY"||kind==="BOSS",e=makeSoldier(true,kind);if(heavy)e.scale.set(1.12,1.12,1.12);const a=i/count*Math.PI*2,r=26+(i%3)*5;e.position.set(Math.cos(a)*r,0,Math.sin(a)*r);e.userData.hpMax=75;e.userData.hp=75;e.userData.shot=1+Math.random()*1.5;e.userData.kind=kind;e.userData.dead=false;e.userData.deathTime=0;updateEnemyHp(e);scene.add(e);enemies.push(e)}}
+function spawnWave(){const count=missionIndex===3?5+wave*2:5+wave*2+missionIndex;$("wave").textContent=wave+"/3";for(let i=0;i<count;i++){const kind=enemyKind(i),heavy=kind==="ARMOR"||kind==="HEAVY"||kind==="BOSS",e=makeSoldier(true,kind);if(heavy)e.scale.set(1.12,1.12,1.12);const a=i/count*Math.PI*2,r=26+(i%3)*5;e.position.set(Math.cos(a)*r,0,Math.sin(a)*r);e.userData.hpMax=75;e.userData.hp=75;e.userData.shot=1+Math.random()*1.5;e.userData.kind=kind;e.userData.dead=false;e.userData.deathTime=0;if(soldierTemplate)applySoldierModel(e,true);updateEnemyHp(e);scene.add(e);enemies.push(e)}}
 function animateSoldier(soldier,moving,dt,run=false){
  if(!soldier||!soldier.userData||!soldier.userData.legs)return;
  const u=soldier.userData;
@@ -502,13 +627,19 @@ function killEnemy(e){
  deaths.push(e);
 }
 function reload(){const g=GEAR.find(v=>v.id==$save.equip)||GEAR[0];if(ammo>=mag||reserve<=0)return;const n=Math.min(mag-ammo,reserve);reserve-=n;toast("RELOADING");setTimeout(()=>{ammo+=n;updateHud()},700)}
-function end(won){game=false;$("resultModal").classList.remove("hidden");if(won){const reward=350+(missionIndex+1)*220;$save.alloy+=reward;$save.gold+=25;$("resultTitle").textContent="MISSION SECURED";$("resultText").textContent=MISSIONS[missionIndex].name+" complete · "+reward+" alloy awarded."}else{$save.alloy+=100;$("resultTitle").textContent="SQUAD DOWN";$("resultText").textContent="Mission failed · 100 alloy survival reward."}saveGame();updateSaveHud()}
+function end(won){game=false;if(won){const reward=350+(missionIndex+1)*220;$save.alloy+=reward;$save.gold+=25;$("resultTitle").textContent="MISSION SECURED";$("resultText").textContent=MISSIONS[missionIndex].name+" complete · "+reward+" alloy awarded.";$("resultModal").classList.remove("hidden")}else{if(player&&!player.userData.collapsed){player.userData.collapsed=true;player.userData.deathTime=0}audio("death");$save.alloy+=100;$("resultTitle").textContent="SQUAD DOWN";$("resultText").textContent="Mission failed · 100 alloy survival reward.";setTimeout(()=>{$("resultModal").classList.remove("hidden")},800)}saveGame();updateSaveHud()}
 function returnLobby(){game=false;$("resultModal").classList.add("hidden");$("combat").classList.add("hidden");$("home").classList.remove("hidden");clearArena();buildMission(missionIndex<0?0:missionIndex)}
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
 function loop(now){
  const dt=Math.min(.033,(now-last)/1000);
  last=now;
  gameTime+=dt;
+ if(player&&player.userData.collapsed){
+  player.userData.deathTime=(player.userData.deathTime||0)+dt;
+  const collapse=Math.min(1,player.userData.deathTime/.7);
+  player.rotation.x=-collapse*Math.PI*.48;
+  player.position.y=Math.max(-.03,.08*(1-collapse));
+ }
  if(!game&&!arsenalMode&&preview){preview.rotation.y=-.12+Math.sin(gameTime*.35)*.16}
  if(arsenalMode&&displayModel){
   if(!drag)displayModel.rotation.y+=dt*.12;
@@ -541,7 +672,7 @@ function loop(now){
   }
   cooldown=Math.max(0,cooldown-dt);
   if(keys.Space)shoot();
-  if(gameTime-lastDamageTime>=3&&hp<maxHp){hp=Math.min(maxHp,hp+5*dt);updateHud()}
+  if(hp<maxHp){hp=Math.min(maxHp,hp+5*dt);updateHud()}
   for(const e of enemies){
    if(e.userData.dead)continue;
    const v=player.position.clone().sub(e.position);v.y=0;
