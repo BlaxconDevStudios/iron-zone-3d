@@ -491,7 +491,7 @@ function loadCategoryModel(){
   });
   while(modelTarget.children.length)modelTarget.remove(modelTarget.children[0]);
   modelTarget.add(root);
-  normalizeHangarModel(modelTarget,2.6,.35);
+  normalizeHangarModel(modelTarget,2.5,.35);
   modelTarget.userData.replaced=true;
  },undefined,()=>{if(displayModel===modelTarget)modelTarget.userData.replaced=true});
 }
@@ -577,7 +577,7 @@ function deploy(){
  scene.add(player);
  spawnWave();
  const thirdPersonForward=getForward();
- camera.position.copy(player.position).addScaledVector(thirdPersonForward,-5.2).add(new THREE.Vector3(0,2.6,0));
+ camera.position.set(player.position.x,2.6,player.position.z+5.2);
  camera.lookAt(player.position.clone().addScaledVector(thirdPersonForward,28).add(new THREE.Vector3(0,1.15,0)));
  updateHud();
 }
@@ -634,7 +634,8 @@ function shoot(){
   if(e.userData.dead)continue;
   const bullet=new THREE.Vector3();
   ray.ray.closestPointToPoint(e.position,bullet);
-  if(Math.hypot(bullet.x-e.position.x,bullet.z-e.position.z)<1.3){
+  const bx=bullet.x,bz=bullet.z,ex=e.position.x,ez=e.position.z;
+  if(Math.hypot(bx-ex,bz-ez)<1.3){
    const distance=ray.ray.origin.distanceTo(bullet);
    if(distance<nearest){
     nearest=distance;
@@ -723,11 +724,11 @@ function loop(now){
   const target=player.position.clone();target.y=1.15;
   if(aim){
    const forward=getForward();
-   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.2).add(new THREE.Vector3(0,2.6,0)),.16);
+   camera.position.lerp(player.position.clone().add(new THREE.Vector3(0,2.6,5.2)),.16);
    camera.lookAt(target.clone().addScaledVector(forward,28).add(new THREE.Vector3(0,pitch-.45,0)));
   }else{
    const forward=getForward();
-   camera.position.lerp(player.position.clone().addScaledVector(forward,-5.2).add(new THREE.Vector3(0,2.6,0)),.1);
+   camera.position.lerp(player.position.clone().add(new THREE.Vector3(0,2.6,5.2)),.1);
    camera.lookAt(target.clone().addScaledVector(forward,28));
   }
   cooldown=Math.max(0,cooldown-dt);
