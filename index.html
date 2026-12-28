@@ -92,7 +92,7 @@ const MISSIONS=[
  {name:"Night Harbor",tag:"TWILIGHT · GLOWING DOCKS",accent:"#7bcaff",sky:"#18263e",fog:"#26384a",ground:"#4a5358",cover:"concrete",objective:"BOSS SQUAD",enemy:"BOSS"}
 ];
 const GEAR=[
- {id:"rifle",name:"Rifle",damage:20,rate:.14,ammo:30,reserve:150,desc:"Balanced infantry weapon"},
+ {id:"rifle",name:"Rifle",damage:25,rate:.14,ammo:30,reserve:150,desc:"Balanced infantry weapon"},
  {id:"assault",name:"Assault",damage:42,rate:.105,ammo:36,reserve:180,desc:"Rapid automatic fire"},
  {id:"sniper",name:"Sniper",damage:95,rate:.7,ammo:8,reserve:48,desc:"Long-range precision"},
  {id:"tank",name:"Tank",damage:130,rate:.75,ammo:12,reserve:36,desc:"Armored high damage"},
@@ -122,7 +122,7 @@ let enemies=[],particles=[],tracers=[],deaths=[],game=false,missionIndex=-1,wave
 let move={x:0,y:0},yaw=0,pitch=.45,aim=false,sprint=false,keys={},last=performance.now(),audioCtx=null,gameTime=0;
 let lastDamageTime=-Infinity;
 let soldierTemplate=null,weaponTemplates={},weaponLoads={},arsenalMode=false,selectedCategory="assault",selectedTier=0,inspect=false,drag=null;
-const HANGAR_MODEL_FILES={assault:"assault.glb",jeep:"jeep.glb"};
+const HANGAR_MODEL_FILES={jeep:"jeep.glb",rifle:"rifle.glb",assault:"assault.glb",rpg:"rpg.glb"};
 const liveSoldiers=new Set();
 function mat(c,rough=.55,metal=.15){return new THREE.MeshStandardMaterial({color:c,roughness:rough,metalness:metal})}
 function box(w,h,d,m,x=0,y=h/2,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o}
@@ -253,10 +253,24 @@ function loadSoldier(){
     }
    }
   });
-  normalizeToHeight(root,1.8);
+  normalizeSoldierModel(root,1.8);
   soldierTemplate=root;
   liveSoldiers.forEach(soldier=>applySoldierModel(soldier,soldier.userData.enemy));
  },undefined,()=>{soldierTemplate=null});
+}
+function normalizeSoldierModel(group,targetHeight=1.8){
+ group.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(group);
+ const size=bounds.getSize(new THREE.Vector3());
+ if(size.y>.001)group.scale.multiplyScalar(targetHeight/size.y);
+ group.updateMatrixWorld(true);
+ const normalized=new THREE.Box3().setFromObject(group);
+ const center=normalized.getCenter(new THREE.Vector3());
+ group.position.x-=center.x;
+ group.position.z-=center.z;
+ group.position.y-=normalized.min.y;
+ group.updateMatrixWorld(true);
+ return group;
 }
 function applySoldierModel(soldier,enemy){
  if(!soldierTemplate)return;
